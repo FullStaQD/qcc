@@ -2,9 +2,7 @@
 
 /// Prepare GHZ state without control flow.
 func.func @main() attributes { qcc.entry_point } {
-    %0 = qcc.static_ref [0] : !qcc.qubit_ref
-    %1 = qcc.static_ref [1] : !qcc.qubit_ref
-    %2 = qcc.static_ref [2] : !qcc.qubit_ref
+    %0, %1, %2 = qcc.static_ref [0, 1, 2] : !qcc.qubit_ref
 
     qref.single h %0 : !qcc.qubit_ref
 

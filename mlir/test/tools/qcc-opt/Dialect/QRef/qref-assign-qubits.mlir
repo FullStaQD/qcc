@@ -37,8 +37,7 @@ func.func @numbering(%cond: i1) {
 // CHECK-LABEL: func.func @reserved
 func.func @reserved() {
   %a = qcc.alloc : tensor<3x!qcc.qubit_ref>
-  %q1 = qcc.static_ref [1] : !qcc.qubit_ref
-  %q3 = qcc.static_ref [3] : !qcc.qubit_ref
+  %q1, %q3 = qcc.static_ref [1, 3] : !qcc.qubit_ref
   return
 }
 

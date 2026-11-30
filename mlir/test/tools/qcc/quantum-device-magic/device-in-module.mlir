@@ -9,8 +9,7 @@
 
 module attributes {qcc.device = #magic.device<name = "one-trap", time_unit_ns = 1000, traps = [#trap]>} {
   func.func @main() {
-    %q0 = qcc.static_ref [0] : !qcc.qubit_ref
-    %q1 = qcc.static_ref [1] : !qcc.qubit_ref
+    %q0, %q1 = qcc.static_ref [0, 1] : !qcc.qubit_ref
     qref.single x %q1 : !qcc.qubit_ref
     %m0 = qref.measure z %q0 : !qcc.qubit_ref -> i1
     %m1 = qref.measure z %q1 : !qcc.qubit_ref -> i1

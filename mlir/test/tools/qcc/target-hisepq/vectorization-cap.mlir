@@ -2,46 +2,14 @@
 
 
 func.func @main() attributes { qcc.entry_point } {
-    %q0 = qcc.static_ref [0] : !qcc.qubit_ref
-    %q1 = qcc.static_ref [1] : !qcc.qubit_ref
-    %q2 = qcc.static_ref [2] : !qcc.qubit_ref
-    %q3 = qcc.static_ref [3] : !qcc.qubit_ref
-    %q4 = qcc.static_ref [4] : !qcc.qubit_ref
-    %q5 = qcc.static_ref [5] : !qcc.qubit_ref
-    %q6 = qcc.static_ref [6] : !qcc.qubit_ref
-    %q7 = qcc.static_ref [7] : !qcc.qubit_ref
-    %q8 = qcc.static_ref [8] : !qcc.qubit_ref
-    %q9 = qcc.static_ref [9] : !qcc.qubit_ref
-    %q10 = qcc.static_ref [10] : !qcc.qubit_ref
-    %q11 = qcc.static_ref [11] : !qcc.qubit_ref
-    %q12 = qcc.static_ref [12] : !qcc.qubit_ref
-    %q13 = qcc.static_ref [13] : !qcc.qubit_ref
-    %q14 = qcc.static_ref [14] : !qcc.qubit_ref
-    %q15 = qcc.static_ref [15] : !qcc.qubit_ref
-    %q16 = qcc.static_ref [16] : !qcc.qubit_ref
-    %q17 = qcc.static_ref [17] : !qcc.qubit_ref
-    %q18 = qcc.static_ref [18] : !qcc.qubit_ref
-    %q19 = qcc.static_ref [19] : !qcc.qubit_ref
-    %q20 = qcc.static_ref [20] : !qcc.qubit_ref
-    %q21 = qcc.static_ref [21] : !qcc.qubit_ref
-    %q22 = qcc.static_ref [22] : !qcc.qubit_ref
-    %q23 = qcc.static_ref [23] : !qcc.qubit_ref
-    %q24 = qcc.static_ref [24] : !qcc.qubit_ref
-    %q25 = qcc.static_ref [25] : !qcc.qubit_ref
-    %q26 = qcc.static_ref [26] : !qcc.qubit_ref
-    %q27 = qcc.static_ref [27] : !qcc.qubit_ref
-    %q28 = qcc.static_ref [28] : !qcc.qubit_ref
-    %q29 = qcc.static_ref [29] : !qcc.qubit_ref
-    %q30 = qcc.static_ref [30] : !qcc.qubit_ref
-    %q31 = qcc.static_ref [31] : !qcc.qubit_ref
-    %q32 = qcc.static_ref [32] : !qcc.qubit_ref
-    %q33 = qcc.static_ref [33] : !qcc.qubit_ref
-    %q34 = qcc.static_ref [34] : !qcc.qubit_ref
-    %q35 = qcc.static_ref [35] : !qcc.qubit_ref
-    %q36 = qcc.static_ref [36] : !qcc.qubit_ref
-    %q37 = qcc.static_ref [37] : !qcc.qubit_ref
-    %q38 = qcc.static_ref [38] : !qcc.qubit_ref
-    %q39 = qcc.static_ref [39] : !qcc.qubit_ref
+    %q0, %q1, %q2, %q3, %q4, %q5, %q6, %q7, %q8, %q9,
+        %q10, %q11, %q12, %q13, %q14, %q15, %q16, %q17, %q18, %q19,
+        %q20, %q21, %q22, %q23, %q24, %q25, %q26, %q27, %q28, %q29,
+        %q30, %q31, %q32, %q33, %q34, %q35, %q36, %q37, %q38, %q39
+        = qcc.static_ref [0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+                          10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                          20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+                          30, 31, 32, 33, 34, 35, 36, 37, 38, 39] : !qcc.qubit_ref
 
     qref.single h %q0 : !qcc.qubit_ref
     qref.single h %q1 : !qcc.qubit_ref
