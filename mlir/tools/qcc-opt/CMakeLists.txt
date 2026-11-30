@@ -16,9 +16,9 @@ target_link_libraries(
           MLIRArithTransforms
           MLIRFuncTransforms
           MLIRLinalgTransforms
+          MLIRSCFTransforms
           MLIRTensorTransforms
           MLIRBufferizationTransforms
-          QCCJaspToQC
           QCCJaspToQRef
           MLIRFuncToLLVM
           MLIRVectorToLLVMPass
@@ -29,7 +29,6 @@ target_link_libraries(
           QCCQccTransforms
           QCCOQ3ToQRef
           QCCQRefToOQ3
-          QCCQCToQRef
           QCCQRefToQCirc
           QCCQCircToQRef
           QCCQCircToMagic

@@ -2,20 +2,18 @@
 
 /// Prepare GHZ state without control flow.
 func.func @main() attributes { qcc.entry_point } {
-    %0 = qc.static 0 : !qc.qubit
-    %1 = qc.static 1 : !qc.qubit
-    %2 = qc.static 2 : !qc.qubit
+    %0 = qcc.static_ref [0] : !qcc.qubit_ref
+    %1 = qcc.static_ref [1] : !qcc.qubit_ref
+    %2 = qcc.static_ref [2] : !qcc.qubit_ref
 
-    qc.h %0 : !qc.qubit
+    qref.single h %0 : !qcc.qubit_ref
 
-    qc.ctrl(%0) targets(%t0 = %1) { qc.x %t0 : !qc.qubit
-                                   qc.yield } : {!qc.qubit}, {!qc.qubit}
-    qc.ctrl(%1) targets(%t1 = %2) { qc.x %t1 : !qc.qubit
-                                   qc.yield } : {!qc.qubit}, {!qc.qubit}
+    qref.pair cx %0, %1 : !qcc.qubit_ref
+    qref.pair cx %1, %2 : !qcc.qubit_ref
 
-    %m0 = qc.measure %0 : !qc.qubit -> i1
-    %m1 = qc.measure %1 : !qc.qubit -> i1
-    %m2 = qc.measure %2 : !qc.qubit -> i1
+    %m0 = qref.measure z %0 : !qcc.qubit_ref -> i1
+    %m1 = qref.measure z %1 : !qcc.qubit_ref -> i1
+    %m2 = qref.measure z %2 : !qcc.qubit_ref -> i1
 
     %a = arith.constant 42 : i64
 

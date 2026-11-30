@@ -20,9 +20,9 @@
 // RUN: qcc --target=hisepq -mattr=+xqvel16b -mqcl=9 --compile-to=mlir %s | FileCheck %s --check-prefix=CHECK-QEW8
 
 func.func @main() attributes { qcc.entry_point } {
-    %q8 = qc.static 8 : !qc.qubit
-    qc.h %q8 : !qc.qubit
-    %m = qc.measure %q8 : !qc.qubit -> i1
+    %q8 = qcc.static_ref [8] : !qcc.qubit_ref
+    qref.single h %q8 : !qcc.qubit_ref
+    %m = qref.measure z %q8 : !qcc.qubit_ref -> i1
     qcc.record_int %m : i1
     return
 }

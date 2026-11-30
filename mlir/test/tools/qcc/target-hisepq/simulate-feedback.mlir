@@ -13,14 +13,14 @@
 // RUN: sim_hisepq +MEM_FILE=%t.mem +MEASURE_RESULT=1 +AWG_EXPECT=%t.outcome-1.expect | FileCheck %s
 
 func.func @main() attributes { qcc.entry_point } {
-    %0 = qc.static 0 : !qc.qubit
-    qc.h %0 : !qc.qubit
-    %m = qc.measure %0 : !qc.qubit -> i1
+    %0 = qcc.static_ref [0] : !qcc.qubit_ref
+    qref.single h %0 : !qcc.qubit_ref
+    %m = qref.measure z %0 : !qcc.qubit_ref -> i1
     scf.if %m {
-        qc.x %0 : !qc.qubit
+        qref.single x %0 : !qcc.qubit_ref
     }
     // Without a record, the whole program would be erased as dead code.
-    %r = qc.measure %0 : !qc.qubit -> i1
+    %r = qref.measure z %0 : !qcc.qubit_ref -> i1
     qcc.record_int %r : i1
     return
 }

@@ -9,17 +9,14 @@
 // QCC should compile it down to two qubits, add a measure to the unmeasured qubit but mark its result as garbage.
 
 func.func @main() {
-  %q0 = qc.static 0 : !qc.qubit
-  %q1 = qc.static 1 : !qc.qubit
-  %q2 = qc.static 2 : !qc.qubit
-  %q3 = qc.static 3 : !qc.qubit
-  qc.h %q0 : !qc.qubit  // qubit never used later (dead)
-  qc.h %q2 : !qc.qubit
-  qc.ctrl(%q2) targets (%target = %q3) {
-    qc.x %target : !qc.qubit
-    qc.yield
-  } : {!qc.qubit}, {!qc.qubit}
-  %m2 = qc.measure %q2 : !qc.qubit -> i1
+  %q0 = qcc.static_ref [0] : !qcc.qubit_ref
+  %q1 = qcc.static_ref [1] : !qcc.qubit_ref
+  %q2 = qcc.static_ref [2] : !qcc.qubit_ref
+  %q3 = qcc.static_ref [3] : !qcc.qubit_ref
+  qref.single h %q0 : !qcc.qubit_ref  // qubit never used later (dead)
+  qref.single h %q2 : !qcc.qubit_ref
+  qref.pair cx %q2, %q3 : !qcc.qubit_ref
+  %m2 = qref.measure z %q2 : !qcc.qubit_ref -> i1
   qcc.record_int %m2 : i1
   return
 }

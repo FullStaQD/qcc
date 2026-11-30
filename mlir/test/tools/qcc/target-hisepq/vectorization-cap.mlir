@@ -2,128 +2,128 @@
 
 
 func.func @main() attributes { qcc.entry_point } {
-    %q0 = qc.static 0 : !qc.qubit
-    %q1 = qc.static 1 : !qc.qubit
-    %q2 = qc.static 2 : !qc.qubit
-    %q3 = qc.static 3 : !qc.qubit
-    %q4 = qc.static 4 : !qc.qubit
-    %q5 = qc.static 5 : !qc.qubit
-    %q6 = qc.static 6 : !qc.qubit
-    %q7 = qc.static 7 : !qc.qubit
-    %q8 = qc.static 8 : !qc.qubit
-    %q9 = qc.static 9 : !qc.qubit
-    %q10 = qc.static 10 : !qc.qubit
-    %q11 = qc.static 11 : !qc.qubit
-    %q12 = qc.static 12 : !qc.qubit
-    %q13 = qc.static 13 : !qc.qubit
-    %q14 = qc.static 14 : !qc.qubit
-    %q15 = qc.static 15 : !qc.qubit
-    %q16 = qc.static 16 : !qc.qubit
-    %q17 = qc.static 17 : !qc.qubit
-    %q18 = qc.static 18 : !qc.qubit
-    %q19 = qc.static 19 : !qc.qubit
-    %q20 = qc.static 20 : !qc.qubit
-    %q21 = qc.static 21 : !qc.qubit
-    %q22 = qc.static 22 : !qc.qubit
-    %q23 = qc.static 23 : !qc.qubit
-    %q24 = qc.static 24 : !qc.qubit
-    %q25 = qc.static 25 : !qc.qubit
-    %q26 = qc.static 26 : !qc.qubit
-    %q27 = qc.static 27 : !qc.qubit
-    %q28 = qc.static 28 : !qc.qubit
-    %q29 = qc.static 29 : !qc.qubit
-    %q30 = qc.static 30 : !qc.qubit
-    %q31 = qc.static 31 : !qc.qubit
-    %q32 = qc.static 32 : !qc.qubit
-    %q33 = qc.static 33 : !qc.qubit
-    %q34 = qc.static 34 : !qc.qubit
-    %q35 = qc.static 35 : !qc.qubit
-    %q36 = qc.static 36 : !qc.qubit
-    %q37 = qc.static 37 : !qc.qubit
-    %q38 = qc.static 38 : !qc.qubit
-    %q39 = qc.static 39 : !qc.qubit
+    %q0 = qcc.static_ref [0] : !qcc.qubit_ref
+    %q1 = qcc.static_ref [1] : !qcc.qubit_ref
+    %q2 = qcc.static_ref [2] : !qcc.qubit_ref
+    %q3 = qcc.static_ref [3] : !qcc.qubit_ref
+    %q4 = qcc.static_ref [4] : !qcc.qubit_ref
+    %q5 = qcc.static_ref [5] : !qcc.qubit_ref
+    %q6 = qcc.static_ref [6] : !qcc.qubit_ref
+    %q7 = qcc.static_ref [7] : !qcc.qubit_ref
+    %q8 = qcc.static_ref [8] : !qcc.qubit_ref
+    %q9 = qcc.static_ref [9] : !qcc.qubit_ref
+    %q10 = qcc.static_ref [10] : !qcc.qubit_ref
+    %q11 = qcc.static_ref [11] : !qcc.qubit_ref
+    %q12 = qcc.static_ref [12] : !qcc.qubit_ref
+    %q13 = qcc.static_ref [13] : !qcc.qubit_ref
+    %q14 = qcc.static_ref [14] : !qcc.qubit_ref
+    %q15 = qcc.static_ref [15] : !qcc.qubit_ref
+    %q16 = qcc.static_ref [16] : !qcc.qubit_ref
+    %q17 = qcc.static_ref [17] : !qcc.qubit_ref
+    %q18 = qcc.static_ref [18] : !qcc.qubit_ref
+    %q19 = qcc.static_ref [19] : !qcc.qubit_ref
+    %q20 = qcc.static_ref [20] : !qcc.qubit_ref
+    %q21 = qcc.static_ref [21] : !qcc.qubit_ref
+    %q22 = qcc.static_ref [22] : !qcc.qubit_ref
+    %q23 = qcc.static_ref [23] : !qcc.qubit_ref
+    %q24 = qcc.static_ref [24] : !qcc.qubit_ref
+    %q25 = qcc.static_ref [25] : !qcc.qubit_ref
+    %q26 = qcc.static_ref [26] : !qcc.qubit_ref
+    %q27 = qcc.static_ref [27] : !qcc.qubit_ref
+    %q28 = qcc.static_ref [28] : !qcc.qubit_ref
+    %q29 = qcc.static_ref [29] : !qcc.qubit_ref
+    %q30 = qcc.static_ref [30] : !qcc.qubit_ref
+    %q31 = qcc.static_ref [31] : !qcc.qubit_ref
+    %q32 = qcc.static_ref [32] : !qcc.qubit_ref
+    %q33 = qcc.static_ref [33] : !qcc.qubit_ref
+    %q34 = qcc.static_ref [34] : !qcc.qubit_ref
+    %q35 = qcc.static_ref [35] : !qcc.qubit_ref
+    %q36 = qcc.static_ref [36] : !qcc.qubit_ref
+    %q37 = qcc.static_ref [37] : !qcc.qubit_ref
+    %q38 = qcc.static_ref [38] : !qcc.qubit_ref
+    %q39 = qcc.static_ref [39] : !qcc.qubit_ref
 
-    qc.h %q0 : !qc.qubit
-    qc.h %q1 : !qc.qubit
-    qc.h %q2 : !qc.qubit
-    qc.h %q3 : !qc.qubit
-    qc.h %q4 : !qc.qubit
-    qc.h %q5 : !qc.qubit
-    qc.h %q6 : !qc.qubit
-    qc.h %q7 : !qc.qubit
-    qc.h %q8 : !qc.qubit
-    qc.h %q9 : !qc.qubit
-    qc.h %q10 : !qc.qubit
-    qc.h %q11 : !qc.qubit
-    qc.h %q12 : !qc.qubit
-    qc.h %q13 : !qc.qubit
-    qc.h %q14 : !qc.qubit
-    qc.h %q15 : !qc.qubit
-    qc.h %q16 : !qc.qubit
-    qc.h %q17 : !qc.qubit
-    qc.h %q18 : !qc.qubit
-    qc.h %q19 : !qc.qubit
-    qc.h %q20 : !qc.qubit
-    qc.h %q21 : !qc.qubit
-    qc.h %q22 : !qc.qubit
-    qc.h %q23 : !qc.qubit
-    qc.h %q24 : !qc.qubit
-    qc.h %q25 : !qc.qubit
-    qc.h %q26 : !qc.qubit
-    qc.h %q27 : !qc.qubit
-    qc.h %q28 : !qc.qubit
-    qc.h %q29 : !qc.qubit
-    qc.h %q30 : !qc.qubit
-    qc.h %q31 : !qc.qubit
-    qc.h %q32 : !qc.qubit
-    qc.h %q33 : !qc.qubit
-    qc.h %q34 : !qc.qubit
-    qc.h %q35 : !qc.qubit
-    qc.h %q36 : !qc.qubit
-    qc.h %q37 : !qc.qubit
-    qc.h %q38 : !qc.qubit
-    qc.h %q39 : !qc.qubit
+    qref.single h %q0 : !qcc.qubit_ref
+    qref.single h %q1 : !qcc.qubit_ref
+    qref.single h %q2 : !qcc.qubit_ref
+    qref.single h %q3 : !qcc.qubit_ref
+    qref.single h %q4 : !qcc.qubit_ref
+    qref.single h %q5 : !qcc.qubit_ref
+    qref.single h %q6 : !qcc.qubit_ref
+    qref.single h %q7 : !qcc.qubit_ref
+    qref.single h %q8 : !qcc.qubit_ref
+    qref.single h %q9 : !qcc.qubit_ref
+    qref.single h %q10 : !qcc.qubit_ref
+    qref.single h %q11 : !qcc.qubit_ref
+    qref.single h %q12 : !qcc.qubit_ref
+    qref.single h %q13 : !qcc.qubit_ref
+    qref.single h %q14 : !qcc.qubit_ref
+    qref.single h %q15 : !qcc.qubit_ref
+    qref.single h %q16 : !qcc.qubit_ref
+    qref.single h %q17 : !qcc.qubit_ref
+    qref.single h %q18 : !qcc.qubit_ref
+    qref.single h %q19 : !qcc.qubit_ref
+    qref.single h %q20 : !qcc.qubit_ref
+    qref.single h %q21 : !qcc.qubit_ref
+    qref.single h %q22 : !qcc.qubit_ref
+    qref.single h %q23 : !qcc.qubit_ref
+    qref.single h %q24 : !qcc.qubit_ref
+    qref.single h %q25 : !qcc.qubit_ref
+    qref.single h %q26 : !qcc.qubit_ref
+    qref.single h %q27 : !qcc.qubit_ref
+    qref.single h %q28 : !qcc.qubit_ref
+    qref.single h %q29 : !qcc.qubit_ref
+    qref.single h %q30 : !qcc.qubit_ref
+    qref.single h %q31 : !qcc.qubit_ref
+    qref.single h %q32 : !qcc.qubit_ref
+    qref.single h %q33 : !qcc.qubit_ref
+    qref.single h %q34 : !qcc.qubit_ref
+    qref.single h %q35 : !qcc.qubit_ref
+    qref.single h %q36 : !qcc.qubit_ref
+    qref.single h %q37 : !qcc.qubit_ref
+    qref.single h %q38 : !qcc.qubit_ref
+    qref.single h %q39 : !qcc.qubit_ref
 
-    %m0 = qc.measure %q0 : !qc.qubit -> i1
-    %m1 = qc.measure %q1 : !qc.qubit -> i1
-    %m2 = qc.measure %q2 : !qc.qubit -> i1
-    %m3 = qc.measure %q3 : !qc.qubit -> i1
-    %m4 = qc.measure %q4 : !qc.qubit -> i1
-    %m5 = qc.measure %q5 : !qc.qubit -> i1
-    %m6 = qc.measure %q6 : !qc.qubit -> i1
-    %m7 = qc.measure %q7 : !qc.qubit -> i1
-    %m8 = qc.measure %q8 : !qc.qubit -> i1
-    %m9 = qc.measure %q9 : !qc.qubit -> i1
-    %m10 = qc.measure %q10 : !qc.qubit -> i1
-    %m11 = qc.measure %q11 : !qc.qubit -> i1
-    %m12 = qc.measure %q12 : !qc.qubit -> i1
-    %m13 = qc.measure %q13 : !qc.qubit -> i1
-    %m14 = qc.measure %q14 : !qc.qubit -> i1
-    %m15 = qc.measure %q15 : !qc.qubit -> i1
-    %m16 = qc.measure %q16 : !qc.qubit -> i1
-    %m17 = qc.measure %q17 : !qc.qubit -> i1
-    %m18 = qc.measure %q18 : !qc.qubit -> i1
-    %m19 = qc.measure %q19 : !qc.qubit -> i1
-    %m20 = qc.measure %q20 : !qc.qubit -> i1
-    %m21 = qc.measure %q21 : !qc.qubit -> i1
-    %m22 = qc.measure %q22 : !qc.qubit -> i1
-    %m23 = qc.measure %q23 : !qc.qubit -> i1
-    %m24 = qc.measure %q24 : !qc.qubit -> i1
-    %m25 = qc.measure %q25 : !qc.qubit -> i1
-    %m26 = qc.measure %q26 : !qc.qubit -> i1
-    %m27 = qc.measure %q27 : !qc.qubit -> i1
-    %m28 = qc.measure %q28 : !qc.qubit -> i1
-    %m29 = qc.measure %q29 : !qc.qubit -> i1
-    %m30 = qc.measure %q30 : !qc.qubit -> i1
-    %m31 = qc.measure %q31 : !qc.qubit -> i1
-    %m32 = qc.measure %q32 : !qc.qubit -> i1
-    %m33 = qc.measure %q33 : !qc.qubit -> i1
-    %m34 = qc.measure %q34 : !qc.qubit -> i1
-    %m35 = qc.measure %q35 : !qc.qubit -> i1
-    %m36 = qc.measure %q36 : !qc.qubit -> i1
-    %m37 = qc.measure %q37 : !qc.qubit -> i1
-    %m38 = qc.measure %q38 : !qc.qubit -> i1
-    %m39 = qc.measure %q39 : !qc.qubit -> i1
+    %m0 = qref.measure z %q0 : !qcc.qubit_ref -> i1
+    %m1 = qref.measure z %q1 : !qcc.qubit_ref -> i1
+    %m2 = qref.measure z %q2 : !qcc.qubit_ref -> i1
+    %m3 = qref.measure z %q3 : !qcc.qubit_ref -> i1
+    %m4 = qref.measure z %q4 : !qcc.qubit_ref -> i1
+    %m5 = qref.measure z %q5 : !qcc.qubit_ref -> i1
+    %m6 = qref.measure z %q6 : !qcc.qubit_ref -> i1
+    %m7 = qref.measure z %q7 : !qcc.qubit_ref -> i1
+    %m8 = qref.measure z %q8 : !qcc.qubit_ref -> i1
+    %m9 = qref.measure z %q9 : !qcc.qubit_ref -> i1
+    %m10 = qref.measure z %q10 : !qcc.qubit_ref -> i1
+    %m11 = qref.measure z %q11 : !qcc.qubit_ref -> i1
+    %m12 = qref.measure z %q12 : !qcc.qubit_ref -> i1
+    %m13 = qref.measure z %q13 : !qcc.qubit_ref -> i1
+    %m14 = qref.measure z %q14 : !qcc.qubit_ref -> i1
+    %m15 = qref.measure z %q15 : !qcc.qubit_ref -> i1
+    %m16 = qref.measure z %q16 : !qcc.qubit_ref -> i1
+    %m17 = qref.measure z %q17 : !qcc.qubit_ref -> i1
+    %m18 = qref.measure z %q18 : !qcc.qubit_ref -> i1
+    %m19 = qref.measure z %q19 : !qcc.qubit_ref -> i1
+    %m20 = qref.measure z %q20 : !qcc.qubit_ref -> i1
+    %m21 = qref.measure z %q21 : !qcc.qubit_ref -> i1
+    %m22 = qref.measure z %q22 : !qcc.qubit_ref -> i1
+    %m23 = qref.measure z %q23 : !qcc.qubit_ref -> i1
+    %m24 = qref.measure z %q24 : !qcc.qubit_ref -> i1
+    %m25 = qref.measure z %q25 : !qcc.qubit_ref -> i1
+    %m26 = qref.measure z %q26 : !qcc.qubit_ref -> i1
+    %m27 = qref.measure z %q27 : !qcc.qubit_ref -> i1
+    %m28 = qref.measure z %q28 : !qcc.qubit_ref -> i1
+    %m29 = qref.measure z %q29 : !qcc.qubit_ref -> i1
+    %m30 = qref.measure z %q30 : !qcc.qubit_ref -> i1
+    %m31 = qref.measure z %q31 : !qcc.qubit_ref -> i1
+    %m32 = qref.measure z %q32 : !qcc.qubit_ref -> i1
+    %m33 = qref.measure z %q33 : !qcc.qubit_ref -> i1
+    %m34 = qref.measure z %q34 : !qcc.qubit_ref -> i1
+    %m35 = qref.measure z %q35 : !qcc.qubit_ref -> i1
+    %m36 = qref.measure z %q36 : !qcc.qubit_ref -> i1
+    %m37 = qref.measure z %q37 : !qcc.qubit_ref -> i1
+    %m38 = qref.measure z %q38 : !qcc.qubit_ref -> i1
+    %m39 = qref.measure z %q39 : !qcc.qubit_ref -> i1
 
     qcc.record_int %m0 : i1
     qcc.record_int %m1 : i1

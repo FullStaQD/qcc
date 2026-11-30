@@ -10,7 +10,8 @@
 #include "qcc/Compiler/Compiler.h"
 
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
-#include "qcc/Conversion/JaspToQC/JaspToQC.h"
+#include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
+#include "qcc/Dialect/QRef/Transforms/Passes.h"
 #include "qcc/Dialect/Qcc/Transforms/Passes.h"
 #include "qcc/QuantumDevice/QuantumDeviceRegistry.h"
 #include "qcc/Target/TargetRegistry.h"
@@ -20,6 +21,7 @@
 #include "mlir/Dialect/Bufferization/Transforms/Passes.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Linalg/Passes.h"
+#include "mlir/Dialect/SCF/Transforms/Passes.h"
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Pass/PassRegistry.h"
 #include "mlir/Transforms/Passes.h"
@@ -27,7 +29,7 @@
 #include <llvm/ADT/StringRef.h>
 #include <llvm/Support/ErrorHandling.h>
 
-/// Lower Qrisp to QC and standard MLIR dialects.
+/// Lower Qrisp to qref and standard MLIR dialects.
 static void addLoweringQrisp(mlir::PassManager& pm);
 
 namespace qcc {
@@ -53,11 +55,15 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
 
   pm.addPass(qcc::createAddEntrypointToMain());
 
-  // Lowering from JASP to QC
+  // Lowering from Jasp to qref
   // In addition to the obvious conversions, the rank-0 tensors
   // are converted to plain values (e.g. tensor<i64> becomes i64)
   // whenever possible.
-  pm.addPass(qcc::createJaspToQC());
+  pm.addPass(qcc::createConvertJaspToQRef());
+
+  // Jasp's loops carry every array of qubits they use. Bufferization rejects such loops, so remove the arrays that are
+  // only passed through.
+  pm.addPass(mlir::createCanonicalizerPass());
 
   // Convert `tensor.empty` to `bufferization.alloc_tensor`, which is expected by
   // bufferization.
@@ -66,11 +72,12 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   // Via Bufferization, we go from value semantics (tensor types) to
   // memory semantics (memref types). We want to make these changes in function signatures
   // as well, and allow for unknown (quantum) operations in the IR.
-  mlir::bufferization::OneShotBufferizePassOptions bufferizeOptions;
+  // Arrays of qubits stay tensors.
+  qcc::QccOneShotBufferizeOptions bufferizeOptions;
   bufferizeOptions.allowUnknownOps = true;
   bufferizeOptions.allowReturnAllocsFromLoops = true;
   bufferizeOptions.bufferizeFunctionBoundaries = true;
-  pm.addPass(mlir::bufferization::createOneShotBufferizePass(bufferizeOptions));
+  pm.addPass(qcc::createQccOneShotBufferize(bufferizeOptions));
 
   // Leftover `linalg` operations are converted to `affine` loops.
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createConvertLinalgToAffineLoopsPass());
@@ -78,6 +85,9 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   // Convert `scf.while` loops into `scf.for` loops where possible, so that
   // they can subsequently be raised to `affine.for`.
   pm.addNestedPass<mlir::func::FuncOp>(qcc::createWhileToFor());
+
+  // Likewise for `scf.parallel` loops without results, e.g. the reset of an array of qubits.
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::createParallelForToNestedForsPass());
 
   // Raise `scf.for` loops to `affine.for` where the bounds and step permit it.
   pm.addNestedPass<mlir::func::FuncOp>(qcc::createTmpRaiseSCFToAffinePass());
@@ -102,8 +112,7 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
 
   // Dynamic to static allocation translation
   pm.addPass(mlir::createCanonicalizerPass());
-  pm.addPass(qcc::createJaspCheckStaticQubitAllocation());
-  pm.addPass(qcc::createConvertMemrefToStaticQubits());
+  pm.addPass(qcc::createQRefAssignQubits());
 
   // Second cleanup
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
@@ -117,6 +126,7 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   pm.addPass(mlir::createMem2Reg());
 
   // cleanup
+  // It also folds the extracts from the arrays of static qubits that `qref-assign-qubits` creates.
   pm.addPass(mlir::createSCCPPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
