@@ -68,24 +68,20 @@ def ConvertJaspToQRef : Pass<"convert-jasp-to-qref", "mlir::ModuleOp"> {
 def AddEntrypointToMain : Pass<"add-entrypoint-to-main", "mlir::ModuleOp"> {
   let summary = "Adds the `qcc.entry_point` attribute to any function called `@main`.";
   let description = [{
-      The QIR conversion pipeline relies on the `qcc.entry_point` attribute to
-      identify the function from which a quantum program starts. Frontends such
-      as qrisp follow the convention of naming the entry-point function `@main`
-      in the generated MLIR but do not attach the attribute themselves.
+      The QIR conversion pipeline relies on the `qcc.entry_point` attribute to identify a function from which a quantum
+      program starts. Frontends such as qrisp follow the convention of naming the entry-point function `@main` in the
+      generated MLIR but do not attach the attribute themselves.
 
-      This pass looks up the function whose name matches the configured
-      entry-point name (`main` by default) and attaches the `qcc.entry_point`
-      unit attribute to it. If the function already carries the attribute, the
-      pass is a no-op. If no function with the configured name can be found,
-      the pass emits an error and fails.
+      This pass looks up the function whose name matches the configured entry-point name (`main` by default) and
+      attaches the `qcc.entry_point` unit attribute to it. If the function already carries the attribute, the pass is a
+      no-op. If no function with the configured name can be found, the pass emits an error and fails.
 
-      Note that the pass does not inspect other functions in the module: any
-      pre-existing `qcc.entry_point` annotation on a different function is left
-      untouched.
+      Note that the pass does not inspect other functions in the module: any pre-existing `qcc.entry_point` annotation
+      on a different function is left untouched. Multiple entry points are not forbidden _in general_ (QIR allows that),
+      but specific frontends or backends might introduce constraints that forbid that.
 
-      TODO: This convention will likely have to evolve once the program input
-      becomes more complex (multiple kernels, a separate classical entry-point,
-      etc.).
+      TODO: This convention will likely have to evolve once the program input becomes more complex (multiple kernels, a
+      separate classical entry-point, etc.).
   }];
 
   let options = [

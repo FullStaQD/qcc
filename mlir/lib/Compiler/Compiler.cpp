@@ -55,24 +55,19 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
 
   pm.addPass(qcc::createAddEntrypointToMain());
 
-  // Lowering from Jasp to qref
-  // In addition to the obvious conversions, the rank-0 tensors
-  // are converted to plain values (e.g. tensor<i64> becomes i64)
-  // whenever possible.
+  // Lowering from Jasp to qref. In addition to the obvious conversions, the rank-0 tensors are converted to scalar
+  // values (e.g. tensor<i64> becomes i64) whenever possible.
   pm.addPass(qcc::createConvertJaspToQRef());
 
   // Jasp's loops carry every array of qubits they use. Bufferization rejects such loops, so remove the arrays that are
   // only passed through.
   pm.addPass(mlir::createCanonicalizerPass());
 
-  // Convert `tensor.empty` to `bufferization.alloc_tensor`, which is expected by
-  // bufferization.
+  // Convert `tensor.empty` to `bufferization.alloc_tensor`, which is expected by bufferization.
   pm.addPass(mlir::bufferization::createEmptyTensorToAllocTensorPass());
 
-  // Via Bufferization, we go from value semantics (tensor types) to
-  // memory semantics (memref types). We want to make these changes in function signatures
-  // as well, and allow for unknown (quantum) operations in the IR.
-  // Arrays of qubits stay tensors.
+  // Bufferize: tensors become memrefs, except arrays of qubits (see the pass). The options also bufferize function
+  // signatures, let loops yield new allocations, and tolerate ops that cannot be bufferized.
   qcc::QccOneShotBufferizeOptions bufferizeOptions;
   bufferizeOptions.allowUnknownOps = true;
   bufferizeOptions.allowReturnAllocsFromLoops = true;
@@ -82,8 +77,8 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   // Leftover `linalg` operations are converted to `affine` loops.
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createConvertLinalgToAffineLoopsPass());
 
-  // Convert `scf.while` loops into `scf.for` loops where possible, so that
-  // they can subsequently be raised to `affine.for`.
+  // Convert `scf.while` loops into `scf.for` loops where possible, so that they can subsequently be raised to
+  // `affine.for`.
   pm.addNestedPass<mlir::func::FuncOp>(qcc::createWhileToFor());
 
   // Likewise for `scf.parallel` loops without results, e.g. the reset of an array of qubits.
@@ -94,12 +89,11 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   pm.addPass(mlir::createCanonicalizerPass());
 
   // Unroll affine loops.
-  // TODO: We have to do this in this by parsing because the createAffineLoopUnroll function does not pass on the -1
-  // factor (instead uses a value of 4, see https://github.com/llvm/llvm-project/issues/204801).
-  // To deal with nested loops, we specify unroll-num-reps=10. This should be changed to a more robust solution in the
-  // future.
-  // In addition, to support the IQPE integration test, we need to perform a two-step unrolling.
-  // See also issue https://github.com/FullStaQD/compiler/issues/111.
+  //
+  // TODO: We parse the pipeline because `createLoopUnrollPass` neither passes on the -1 factor (it falls back to 4, see
+  // https://github.com/llvm/llvm-project/issues/204801) nor takes the other options. The IQPE integration test needs
+  // the two steps, and `unroll-num-reps=10` deals with nested loops. Find a more robust solution, see
+  // https://github.com/FullStaQD/qcc/issues/111.
   mlir::affine::registerAffineLoopUnroll();
   if (failed(mlir::parsePassPipeline("func.func(affine-loop-unroll{unroll-factor=-1 unroll-full-threshold=1000}, "
                                      "affine-loop-unroll{unroll-factor=-1 unroll-num-reps=10})",
@@ -117,16 +111,15 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   // Second cleanup
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
 
-  // Whenever it makes sense (according to internal heuristics), promote a heap allocation
-  // (`memref.alloc`) to a stack allocation (`memref.alloca`).
+  // Whenever it makes sense (according to internal heuristics), promote a heap allocation (`memref.alloc`) to a stack
+  // allocation (`memref.alloca`).
   pm.addNestedPass<mlir::func::FuncOp>(mlir::bufferization::createPromoteBuffersToStackPass());
 
-  // Whenever it makes sense, promote stack-allocated variables (e.g. `memref<i64>`) to
-  // plain register-values (e.g. `i64`).
+  // Whenever it makes sense, promote stack-allocated variables (e.g. `memref<i64>`) to plain register-values (e.g.
+  // `i64`).
   pm.addPass(mlir::createMem2Reg());
 
-  // cleanup
-  // It also folds the extracts from the arrays of static qubits that `qref-assign-qubits` creates.
+  // Cleanup. It also folds the extracts from the arrays of static qubits that `qref-assign-qubits` creates.
   pm.addPass(mlir::createSCCPPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
