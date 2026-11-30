@@ -27,6 +27,7 @@ Now build LLVM like so:
 cd /path/to/llvm-patched
 
 # Configure. Note that HiSEP-Q is a subtarget of RISCV.
+# TODO: remove -DLLVM_ENABLE_RTTI=ON, not needed anymore.
 cmake -G Ninja -S llvm -B build/dev \
   -DLLVM_ENABLE_RTTI=ON \
   -DCMAKE_INSTALL_PREFIX="$INSTALL_DIR" \

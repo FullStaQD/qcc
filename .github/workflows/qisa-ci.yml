@@ -113,6 +113,7 @@ jobs:
         run: ./utils/provision-llvm "$RUNNER_TEMP/llvm-project"
 
       # Derived from the configuration in third-party/llvm/README.md.
+      # TODO: remove -DLLVM_ENABLE_RTTI=ON, not needed anymore.
       - name: Configure LLVM
         if: steps.llvm-cache.outputs.cache-hit != 'true'
         run: |
