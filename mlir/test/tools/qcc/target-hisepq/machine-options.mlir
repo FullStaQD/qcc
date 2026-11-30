@@ -23,14 +23,7 @@
 // RUN: not qcc --target=hisepq -mattr=+zvl128b,+v --compile-to=mlir %s 2>&1 | FileCheck %s --check-prefix=CHECK-UNKNOWN
 
 func.func @main() attributes { qcc.entry_point } {
-    %q0 = qcc.static_ref [0] : !qcc.qubit_ref
-    %q1 = qcc.static_ref [1] : !qcc.qubit_ref
-    %q2 = qcc.static_ref [2] : !qcc.qubit_ref
-    %q3 = qcc.static_ref [3] : !qcc.qubit_ref
-    %q4 = qcc.static_ref [4] : !qcc.qubit_ref
-    %q5 = qcc.static_ref [5] : !qcc.qubit_ref
-    %q6 = qcc.static_ref [6] : !qcc.qubit_ref
-    %q7 = qcc.static_ref [7] : !qcc.qubit_ref
+    %q0, %q1, %q2, %q3, %q4, %q5, %q6, %q7 = qcc.static_ref [0, 1, 2, 3, 4, 5, 6, 7] : !qcc.qubit_ref
 
     qref.single h %q0 : !qcc.qubit_ref
     qref.single h %q1 : !qcc.qubit_ref

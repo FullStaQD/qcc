@@ -9,10 +9,9 @@ func.func @main() attributes { qcc.entry_point } {
   %pi2 = arith.constant 1.5707963267948966 : f64
   %pi4 = arith.constant 0.7853981633974483 : f64
   %pi8 = arith.constant 0.39269908169872414 : f64
-  %q0 = qcc.static_ref [0] : !qcc.qubit_ref
-  %q1 = qcc.static_ref [1] : !qcc.qubit_ref
-  %q2 = qcc.static_ref [2] : !qcc.qubit_ref
-  %q3 = qcc.static_ref [3] : !qcc.qubit_ref
+
+  %q0, %q1, %q2, %q3 = qcc.static_ref [0, 1, 2, 3] : !qcc.qubit_ref
+
   qref.single h %q0 : !qcc.qubit_ref
   qref.pair cp(%pi2) %q1, %q0 : f64, !qcc.qubit_ref
   qref.pair cp(%pi4) %q2, %q0 : f64, !qcc.qubit_ref
@@ -23,10 +22,12 @@ func.func @main() attributes { qcc.entry_point } {
   qref.single h %q2 : !qcc.qubit_ref
   qref.pair cp(%pi2) %q3, %q2 : f64, !qcc.qubit_ref
   qref.single h %q3 : !qcc.qubit_ref
+
   %m0 = qref.measure z %q0 : !qcc.qubit_ref -> i1
   %m1 = qref.measure z %q1 : !qcc.qubit_ref -> i1
   %m2 = qref.measure z %q2 : !qcc.qubit_ref -> i1
   %m3 = qref.measure z %q3 : !qcc.qubit_ref -> i1
+
   qcc.record_int %m0 : i1
   qcc.record_int %m1 : i1
   qcc.record_int %m2 : i1
