@@ -196,6 +196,7 @@ def Qcc_RefStoreOp : Op<Qcc_Dialect, "ref.store"> {
 //===----------------------------------------------------------------------===//
 
 def Qcc_RecordIntOp : Op<Qcc_Dialect, "record_int"> {
+  // TODO: add memory effects
   let summary = "records an integer as an output of the program";
   let description = [{
         Records `value` as the next output of the program. It lowers to the QIR runtime function
@@ -222,6 +223,7 @@ def Qcc_RecordIntOp : Op<Qcc_Dialect, "record_int"> {
 }
 
 def Qcc_RecordMemRefOp : Op<Qcc_Dialect, "record_memref"> {
+  // TODO: add memory effects
   let summary = "records an array of integers as an output of the program";
   let description = [{
         Records the elements of `value`, a flat memref of static shape, as the next output of the program. It lowers
