@@ -30,17 +30,33 @@
 /// Lower Qrisp to QC and standard MLIR dialects.
 static void addLoweringQrisp(mlir::PassManager& pm);
 
+/// Lower OpenQASM to QC and standard MLIR dialects.
+static void addLoweringOpenQasm(mlir::PassManager& pm);
+
 namespace qcc {
 
-mlir::LogicalResult buildPipeline(mlir::PassManager& pm, const Target* target, llvm::ArrayRef<FeatureFlag> features,
-                                  unsigned numQubitControlLines, const QuantumDeviceKind* quantumDevice,
-                                  llvm::StringRef deviceDescription) {
+/// Adds the lowering from the dialects that `frontend` emits to QC and standard MLIR dialects.
+static void addLoweringFrontend(mlir::PassManager& pm, Frontend frontend) {
+  switch (frontend) {
+  case Frontend::Qrisp:
+    addLoweringQrisp(pm);
+    return;
+  case Frontend::OpenQasm:
+    addLoweringOpenQasm(pm);
+    return;
+  }
+  llvm_unreachable("unhandled frontend");
+}
+
+mlir::LogicalResult buildPipeline(mlir::PassManager& pm, Frontend frontend, const Target* target,
+                                  llvm::ArrayRef<FeatureFlag> features, unsigned numQubitControlLines,
+                                  const QuantumDeviceKind* quantumDevice, llvm::StringRef deviceDescription) {
   if (!deviceDescription.empty()) {
     QccAttachDeviceOptions attachOptions;
     attachOptions.file = deviceDescription.str();
     pm.addPass(qcc::createQccAttachDevice(attachOptions));
   }
-  addLoweringQrisp(pm);
+  addLoweringFrontend(pm, frontend);
   quantumDevice->addLoweringPasses(pm);
   return target->addLoweringPasses(pm, features, numQubitControlLines);
 }
@@ -120,4 +136,8 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   pm.addPass(mlir::createSCCPPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
+}
+
+static void addLoweringOpenQasm(mlir::PassManager& /*pm*/) {
+  // TODO: Add the OpenQASM lowering once the OpenQASM frontend exists.
 }

@@ -259,7 +259,9 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  if (mlir::failed(qcc::buildPipeline(pm, target, *features, numQubitControlLines, quantumDevice, deviceDescription))) {
+  // TODO: Select the frontend from the input once qcc accepts OpenQASM.
+  if (mlir::failed(qcc::buildPipeline(pm, qcc::Frontend::Qrisp, target, *features, numQubitControlLines, quantumDevice,
+                                      deviceDescription))) {
     return 1;
   }
 
