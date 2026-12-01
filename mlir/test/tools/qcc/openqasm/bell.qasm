@@ -1,7 +1,13 @@
 // RUN: qcc %s --target=none --compile-to=mlir | FileCheck %s --check-prefix=CHECK-MLIR
-// RUN: qcc %s | FileCheck %s --check-prefix=CHECK-QIR
+// RUN: qcc %s -o %t.ll
+// RUN: FileCheck %s --check-prefix=CHECK-QIR < %t.ll
+// RUN: qir-runner --file %t.ll -s 5 | FileCheck %s --check-prefix=CHECK-QIR-SIM
+// RUN: qcc %s --quantum-device=magic --device-description=%S/../qrisp-integration/magic/Inputs/device-2x3.mlir \
+// RUN:   --compile-to=custom-magic -o %t.txt
+// RUN: magic-runner --file %t.txt --device %S/../qrisp-integration/magic/Inputs/device-2x3.mlir -s 5 \
+// RUN:   | FileCheck %s --check-prefix=CHECK-MAGIC-SIM
 
-// TODO: The measured bits are not recorded as outputs yet, so the simulator has nothing to check.
+// The program declares no outputs, so every measurement result is recorded.
 
 OPENQASM 3.0;
 include "stdgates.inc";
@@ -16,8 +22,10 @@ c[1] = measure $1;
 // CHECK-MLIR-NEXT:    qref.single h %[[Q0]] : !qcc.qubit_ref
 // CHECK-MLIR-NEXT:    %[[Q1:.*]] = qcc.static_ref [1] : !qcc.qubit_ref
 // CHECK-MLIR-NEXT:    qref.pair cx %[[Q0]], %[[Q1]] : !qcc.qubit_ref
-// CHECK-MLIR-NEXT:    qref.measure z %[[Q0]] : !qcc.qubit_ref -> i1
-// CHECK-MLIR-NEXT:    qref.measure z %[[Q1]] : !qcc.qubit_ref -> i1
+// CHECK-MLIR-NEXT:    %[[M0:.*]] = qref.measure z %[[Q0]] : !qcc.qubit_ref -> i1
+// CHECK-MLIR-NEXT:    %[[M1:.*]] = qref.measure z %[[Q1]] : !qcc.qubit_ref -> i1
+// CHECK-MLIR-NEXT:    qcc.record_int %[[M0]] : i1
+// CHECK-MLIR-NEXT:    qcc.record_int %[[M1]] : i1
 // CHECK-MLIR-NEXT:    return
 // CHECK-MLIR-NOT:   memref
 
@@ -26,5 +34,16 @@ c[1] = measure $1;
 // CHECK-QIR-NEXT:    call void @__quantum__qis__h__body(ptr null)
 // CHECK-QIR-NEXT:    call void @__quantum__qis__cx__body(ptr null, ptr inttoptr (i64 1 to ptr))
 // CHECK-QIR-NEXT:    call void @__quantum__qis__mz__body(ptr null, ptr null)
-// CHECK-QIR:         call void @__quantum__qis__mz__body(ptr inttoptr (i64 1 to ptr), ptr inttoptr (i64 1 to ptr))
-// CHECK-QIR:         ret void
+// CHECK-QIR-NEXT:    %[[R0:.*]] = call i1 @__quantum__rt__read_result(ptr null)
+// CHECK-QIR-NEXT:    call void @__quantum__qis__mz__body(ptr inttoptr (i64 1 to ptr), ptr inttoptr (i64 1 to ptr))
+// CHECK-QIR-NEXT:    %[[R1:.*]] = call i1 @__quantum__rt__read_result(ptr inttoptr (i64 1 to ptr))
+// CHECK-QIR-NEXT:    call void @__quantum__rt__tuple_record_output(i64 2, ptr @.qir_dummy_label)
+// CHECK-QIR-NEXT:    call void @__quantum__rt__bool_record_output(i1 %[[R0]], ptr @.qir_dummy_label)
+// CHECK-QIR-NEXT:    call void @__quantum__rt__bool_record_output(i1 %[[R1]], ptr @.qir_dummy_label)
+// CHECK-QIR-NEXT:    ret void
+
+// Both bits are always equal.
+// CHECK-QIR-SIM-COUNT-5: OUTPUT TUPLE 2 dummy_label{{[[:space:]]+}}OUTPUT BOOL [[B:true|false]] dummy_label{{[[:space:]]+}}OUTPUT BOOL [[B]] dummy_label
+
+// The MAGIC runner packs the recorded bits into one integer, bit k being record k.
+// CHECK-MAGIC-SIM-COUNT-5: OUTPUT INT {{[03]$}}

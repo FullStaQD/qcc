@@ -71,6 +71,7 @@ int main(int argc, char** argv) {
   qcc::registerFinalizeToQIR();
   qcc::registerConvertReturnToOutputRecording();
   qcc::registerQccUnpackRecordInt();
+  qcc::registerQccRecordMeasurements();
   qcc::registerJaspCheckStaticQubitAllocation();
   qcc::registerConvertMemrefToStaticQubits();
   mlir::registerConvertFuncToLLVMPass();

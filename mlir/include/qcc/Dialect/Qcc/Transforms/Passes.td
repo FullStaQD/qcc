@@ -91,4 +91,37 @@ def QccUnpackRecordInt : Pass<"qcc-unpack-record-int"> {
   let dependentDialects = ["mlir::arith::ArithDialect", "qcc::QccDialect"];
 }
 
+def QccRecordMeasurements : Pass<"qcc-record-measurements", "mlir::ModuleOp"> {
+  let summary = "Records the result of every measurement as an output of the program.";
+  let description = [{
+      For a program that declares no outputs, records the result of every `qref.measure` of the entry point function
+      with a `qcc.record_int`, in program order, right before the `return`:
+
+      ```mlir
+      %m0 = qref.measure z %q0 : !qcc.qubit_ref -> i1
+      %m1 = qref.measure z %q1 : !qcc.qubit_ref -> i1
+      return
+      ```
+
+      becomes
+
+      ```mlir
+      %m0 = qref.measure z %q0 : !qcc.qubit_ref -> i1
+      %m1 = qref.measure z %q1 : !qcc.qubit_ref -> i1
+      qcc.record_int %m0 : i1
+      qcc.record_int %m1 : i1
+      return
+      ```
+
+      A program declares its outputs if the entry point function has results (these are recorded by
+      `convert-return-to-output-recording`) or already holds a `qcc.record_int` or `qcc.record_memref`. The pass leaves
+      such a program alone.
+
+      The entry point function must have exactly one block. A measurement in a nested region (e.g. inside an `scf.if`)
+      is not supported yet, since its result is not available at the `return`.
+  }];
+
+  let dependentDialects = ["qcc::QccDialect"];
+}
+
 #endif // INCLUDE_QCC_DIALECT_QCC_TRANSFORMS_PASSES_TD_

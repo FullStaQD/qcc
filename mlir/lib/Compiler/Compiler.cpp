@@ -145,8 +145,11 @@ static void addLoweringOpenQasm(mlir::PassManager& pm) {
   // leaves `qref` untouched, so no `qc` stage is needed in between.
   // TODO: Only physical qubits (`$n`) lower to static qubits so far. Virtual qubits (`qubit q;`) become `qcc.alloc`,
   // which nothing lowers to static qubits yet.
-  // TODO: Insert output recordings for the program's outputs.
   pm.addPass(qcc::createConvertOQ3ToQRef());
+
+  // For OpenQASM programs that don't declare `output`s, we declare that it
+  // records all of its measurement results.
+  pm.addPass(qcc::createQccRecordMeasurements());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
 
   // Classical variables are `memref.alloca`s, and an element of a register is accessed through a `memref.subview`.
