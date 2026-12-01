@@ -16,7 +16,7 @@ func.func @test_entry_point_i64() -> i64 attributes { qcc.entry_point } {
 }
 // CHECK-LABEL:   func.func @test_entry_point_i64() attributes {qcc.entry_point} {
 // CHECK:     %[[constant:.*]] = arith.constant 1 : i64
-// CHECK:     aux.record_int %[[constant]] : i64
+// CHECK:     qcc.record_int %[[constant]] : i64
 // CHECK:     return
 // CHECK:   }
 
@@ -47,8 +47,8 @@ func.func @test_multiple_i64() -> (i64, i64) attributes { qcc.entry_point } {
 // CHECK-LABEL:   func.func @test_multiple_i64() attributes {qcc.entry_point} {
 // CHECK:     %[[constant0:.*]] = arith.constant 1 : i64
 // CHECK:     %[[constant1:.*]] = arith.constant 2 : i64
-// CHECK:     aux.record_int %[[constant0]] : i64
-// CHECK:     aux.record_int %[[constant1]] : i64
+// CHECK:     qcc.record_int %[[constant0]] : i64
+// CHECK:     qcc.record_int %[[constant1]] : i64
 // CHECK:     return
 // CHECK:   }
 
@@ -81,8 +81,8 @@ func.func @test_multiple_returns() -> (i64, i1) attributes { qcc.entry_point } {
 // CHECK-LABEL:   func.func @test_multiple_returns() attributes {qcc.entry_point} {
 // CHECK:     %[[constant0:.*]] = arith.constant 2 : i64
 // CHECK:     %[[constant1:.*]] = arith.constant true
-// CHECK:     aux.record_int %[[constant0]] : i64
-// CHECK:     aux.record_int %[[constant1]] : i1
+// CHECK:     qcc.record_int %[[constant0]] : i64
+// CHECK:     qcc.record_int %[[constant1]] : i1
 // CHECK:     return
 // CHECK:   }
 
@@ -106,7 +106,7 @@ func.func @test_memref_output(%argo: memref<4xi64>) -> memref<4xi64> attributes 
 
 // CHECK-LABEL: func.func @test_memref_output(%arg0: memref<4xi64>) attributes {qcc.entry_point} {
 // CHECK: %[[constant:.*]] = arith.constant 1 : i64
-// CHECK: aux.record_memref %arg0 : memref<4xi64>
+// CHECK: qcc.record_memref %arg0 : memref<4xi64>
 // CHECK:     return
 // CHECK:   }
 
@@ -119,8 +119,8 @@ func.func @test_multiple_outputs_with_memref(%argo: memref<4xi64>) -> (memref<4x
 
 // CHECK-LABEL: func.func @test_multiple_outputs_with_memref(%arg0: memref<4xi64>) attributes {qcc.entry_point} {
 // CHECK: %[[constant:.*]] = arith.constant 1 : i64
-// CHECK: aux.record_memref %arg0 : memref<4xi64>
-// CHECK: aux.record_int %[[constant]] : i64
+// CHECK: qcc.record_memref %arg0 : memref<4xi64>
+// CHECK: qcc.record_int %[[constant]] : i64
 // CHECK:     return
 // CHECK:   }
 

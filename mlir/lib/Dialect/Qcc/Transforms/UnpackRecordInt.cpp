@@ -7,9 +7,8 @@
 //
 // ===----------------------------------------------------------------------===//
 
-#include "qcc/Conversion/Aux_/AuxUnpackRecordInt.h" // IWYU pragma: keep
-
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
+#include "qcc/Dialect/Qcc/IR/Qcc.h"
+#include "qcc/Dialect/Qcc/Transforms/Passes.h" // IWYU pragma: keep
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/Builders.h"
@@ -26,8 +25,8 @@
 
 namespace qcc {
 
-#define GEN_PASS_DEF_AUXUNPACKRECORDINT
-#include "qcc/Conversion/Aux_/AuxUnpackRecordInt.h.inc"
+#define GEN_PASS_DEF_QCCUNPACKRECORDINT
+#include "qcc/Dialect/Qcc/Transforms/Passes.h.inc"
 
 using namespace mlir;
 
@@ -77,7 +76,7 @@ static void eraseDeadTree(Operation* op) {
 }
 
 /// Replaces `record` by one record per packed bit if it records a packed bit string.
-static void unpack(aux::RecordIntOp record) {
+static void unpack(RecordIntOp record) {
   std::map<int64_t, Value> bits;
   if (failed(collectBits(record.getValue(), bits))) {
     return;
@@ -89,7 +88,7 @@ static void unpack(aux::RecordIntOp record) {
 
   OpBuilder builder(record);
   for (const auto& [_, bit] : bits) {
-    aux::RecordIntOp::create(builder, record.getLoc(), bit);
+    RecordIntOp::create(builder, record.getLoc(), bit);
   }
   Operation* root = record.getValue().getDefiningOp();
   record.erase();
@@ -98,14 +97,14 @@ static void unpack(aux::RecordIntOp record) {
 
 namespace {
 
-struct AuxUnpackRecordInt final : impl::AuxUnpackRecordIntBase<AuxUnpackRecordInt> {
-  using AuxUnpackRecordIntBase::AuxUnpackRecordIntBase;
+struct QccUnpackRecordInt final : impl::QccUnpackRecordIntBase<QccUnpackRecordInt> {
+  using QccUnpackRecordIntBase::QccUnpackRecordIntBase;
 
 protected:
   void runOnOperation() override {
-    SmallVector<aux::RecordIntOp> records;
-    getOperation()->walk([&](aux::RecordIntOp record) { records.push_back(record); });
-    for (aux::RecordIntOp record : records) {
+    SmallVector<RecordIntOp> records;
+    getOperation()->walk([&](RecordIntOp record) { records.push_back(record); });
+    for (RecordIntOp record : records) {
       unpack(record);
     }
   }

@@ -7,9 +7,8 @@ add_mlir_library(
   # Dialects
   MLIRFuncDialect
   MLIRArithDialect
-  QCCAuxDialect
   # Passes
   MLIRArithTransforms
-  QCCAuxOutputRecording
   QCCQCToQRef
+  QCCQccTransforms
   QCCToQIR)

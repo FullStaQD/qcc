@@ -218,14 +218,14 @@ func.func @output_recording(%value: i64, %buffer: memref<4xi1>) {
     %qs = vector.from_elements %q0 : vector<1x!qcc.qubit>
     %mz, %bits = qvec.measure z %qs : vector<1x!qcc.qubit> -> vector<1xi1>
 
-    aux.record_int %value : i64
-    aux.record_memref %buffer : memref<4xi1>
+    qcc.record_int %value : i64
+    qcc.record_memref %buffer : memref<4xi1>
 
     func.return
 }
 
 // CHECK:         llvm.call_intrinsic "llvm.riscv.qv.mz"
-// CHECK-NOT:     aux.record
+// CHECK-NOT:     qcc.record
 
 // -----
 

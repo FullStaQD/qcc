@@ -41,7 +41,7 @@ def Magic_Dialect : Dialect {
         its chain since the program start. A `magic.shuttle` is a *sync point* for its two traps: in a valid program
         both have spent the same time when it happens. `magic-pad-timing` establishes this and `magic-verify` checks it.
 
-        **Garbage results.** `magic.garbage_result` is a discardable unit attribute on an `aux.record_int`. It marks a
+        **Garbage results.** `magic.garbage_result` is a discardable unit attribute on an `qcc.record_int`. It marks a
         recorded bit that is no result of the program (we have to formally measure everything). A consumer of the output
         may drop these bits.
 

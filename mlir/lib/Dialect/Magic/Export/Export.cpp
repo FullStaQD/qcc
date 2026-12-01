@@ -10,7 +10,6 @@
 #include "qcc/Dialect/Magic/Export/Export.h"
 
 #include "qcc/Constants.h"
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
 #include "qcc/Dialect/Magic/Device/MagicDevice.h"
 #include "qcc/Dialect/Magic/IR/Magic.h"
 #include "qcc/Dialect/Qcc/IR/Qcc.h"
@@ -140,7 +139,7 @@ private:
         .Case([&](DelayOp delay) { return exportDelay(delay); })
         .Case([&](RecodeOp recode) { return exportRecode(recode); })
         .Case([&](ShuttleOp shuttle) { return exportShuttle(shuttle); })
-        .Case([&](aux::RecordIntOp record) { return exportRecord(record); })
+        .Case([&](qcc::RecordIntOp record) { return exportRecord(record); })
         .Case([&](MZDOp mzd) { return exportMZD(mzd); })
         .Case([](InitOp) { return success(); })
         .Case([&](func::ReturnOp ret) -> LogicalResult {
@@ -222,7 +221,7 @@ private:
   }
 
   /// The `j`-th record of the program is the classical bit `c[j]`.
-  LogicalResult exportRecord(aux::RecordIntOp record) {
+  LogicalResult exportRecord(qcc::RecordIntOp record) {
     auto bit = dyn_cast<OpResult>(record.getValue());
     auto mzd = bit ? dyn_cast<MZDOp>(bit.getOwner()) : MZDOp();
     if (!mzd) {
@@ -345,9 +344,7 @@ void registerExportCustomMagicTranslation() {
         }
         return exportProgram(module, os);
       },
-      [](DialectRegistry& registry) {
-        registry.insert<MagicDialect, aux::AuxDialect, QccDialect, func::FuncDialect>();
-      });
+      [](DialectRegistry& registry) { registry.insert<MagicDialect, QccDialect, func::FuncDialect>(); });
 }
 
 } // namespace qcc::magic

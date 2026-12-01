@@ -24,7 +24,7 @@ func.func @main() attributes { qcc.entry_point } {
     %q = qc.static 0 : !qc.qubit
     qc.x %q : !qc.qubit
     %m = qc.measure %q : !qc.qubit -> i1
-    aux.record_int %m : i1
+    qcc.record_int %m : i1
     return
 }
 
@@ -35,7 +35,7 @@ func.func @main() attributes { qcc.entry_point } {
 
 // CHECK-NONE: func.func @main()
 // CHECK-NONE: qc.x
-// CHECK-NONE: aux.record_int
+// CHECK-NONE: qcc.record_int
 
 // CHECK-LIST: none
 // CHECK-LIST: magic

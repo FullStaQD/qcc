@@ -34,7 +34,6 @@ target_link_libraries(
           QCCQCircToQVec
           QCCToHiSEPQ
           QCCToQIR
-          QCCAuxOutputRecording
           QCCAffineRaise
           # Extensions/Interfaces
           MLIRTransformUtils)

@@ -12,9 +12,9 @@ func.func @recode_pair_cancels() {
   %c2 = magic.delay %c1 {ticks = 0} : !c01
   %c3 = magic.recode %c2 : !c01 -> !c
   %m0, %m1, %m2 = magic.mzd %c3 : !c -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -35,9 +35,9 @@ func.func @recode_pair_combines() {
   %c2 = magic.recode %c1 : !c01 -> !c0
   %c3 = magic.delay %c2 {ticks = 5} : !c0
   %m0, %m1, %m2 = magic.mzd %c3 : !c0 -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -57,9 +57,9 @@ func.func @rz_merge() {
   %c1 = magic.rz %c0 ions [0, 2] {angles = [0.5, 3.0]} : !c
   %c2 = magic.rz %c1 ions [0, 1, 2] {angles = [-0.5, 0.25, 1.0]} : !c
   %m0, %m1, %m2 = magic.mzd %c2 : !c -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -79,9 +79,9 @@ func.func @rz_zero() {
   %c2 = magic.delay %c1 {ticks = 3} : !c
   %c3 = magic.rz %c2 ions [2] {angles = [0.0]} : !c
   %m0, %m1, %m2 = magic.mzd %c3 : !c -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -101,9 +101,9 @@ func.func @rz_pair_cancels() {
   %c1 = magic.rz %c0 ions [0, 2] {angles = [0.5, 3.0]} : !c
   %c2 = magic.rz %c1 ions [0, 2] {angles = [-0.5, -3.0]} : !c
   %m0, %m1, %m2 = magic.mzd %c2 : !c -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -121,9 +121,9 @@ func.func @sym_zxz_kept() {
   %c1 = magic.sym_zxz %c0 ions [0] {z = [0.0], x = [1.0]} : !c
   %c2 = magic.sym_zxz %c1 ions [0] {z = [0.0], x = [1.0]} : !c
   %m0, %m1, %m2 = magic.mzd %c2 : !c -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -141,9 +141,9 @@ func.func @active_zz_merge() {
   %c1 = magic.active_zz %c0 {angles = dense<[[0.0, 0.5, 0.0], [0.5, 0.0, 0.25], [0.0, 0.25, 0.0]]> : tensor<3x3xf64>} : !c
   %c2 = magic.active_zz %c1 {angles = dense<[[0.0, -0.5, 0.125], [-0.5, 0.0, 3.0], [0.125, 3.0, 0.0]]> : tensor<3x3xf64>} : !c
   %m0, %m1, %m2 = magic.mzd %c2 : !c -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -164,8 +164,8 @@ func.func @active_zz_zero() {
   %c3 = magic.delay %c2 {ticks = 3} : !c
   %c4 = magic.active_zz %c3 {angles = dense<[[0.0, 6.283185307179586], [6.283185307179586, 0.0]]> : tensor<2x2xf64>} : !c
   %m0, %m1 = magic.mzd %c4 : !c -> i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
   return
 }
 
@@ -190,9 +190,9 @@ func.func @inter_trap_zz_merge() {
   %a5, %b5 = magic.inter_trap_zz %a3, %b4 ions [1, 2] {angle = 0.125} : !a, !b
   %m0, %m1 = magic.mzd %a5 : !a -> i1, i1
   %m2 = magic.mzd %b5 : !b -> i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -219,9 +219,9 @@ func.func @inter_trap_zz_zero() {
   %a4, %b4 = magic.inter_trap_zz %a3, %b3 ions [0, 2] {angle = -6.283185307179586} : !a, !b
   %m0, %m1 = magic.mzd %a4 : !a -> i1, i1
   %m2 = magic.mzd %b4 : !b -> i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
@@ -240,7 +240,7 @@ func.func @inter_trap_zz_zero() {
 func.func @unused_trap() {
   %a0, %b0, %c0 = magic.init : !t0, !t1, !magic.ion_chain<2, []>
   %m1 = magic.mzd %b0 : !t1 -> i1
-  aux.record_int %m1 : i1
+  qcc.record_int %m1 : i1
   return
 }
 

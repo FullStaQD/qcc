@@ -41,9 +41,9 @@ module attributes {qcc.device = #magic.device<name = "two-trap", time_unit_ns = 
 
     %m0 = magic.mzd %a4 : !t0s -> i1
     %m1, %m2 = magic.mzd %b6 : !t1s -> i1, i1
-    aux.record_int %m0 : i1
-    aux.record_int %m1 : i1
-    aux.record_int %m2 : i1
+    qcc.record_int %m0 : i1
+    qcc.record_int %m1 : i1
+    qcc.record_int %m2 : i1
     return
   }
 }
@@ -74,12 +74,12 @@ func.func @native_ops() {
   %m0 = magic.mzd %a4 : !t0s -> i1
   // CHECK: %[[M12:.*]]:2 = magic.mzd %[[TO]] : !chain{{[0-9]*}} -> i1, i1
   %m1, %m2 = magic.mzd %b4 : !t1s -> i1, i1
-  // CHECK: aux.record_int %[[M0]] : i1
-  aux.record_int %m0 : i1
-  // CHECK: aux.record_int %[[M12]]#0 : i1
-  aux.record_int %m1 : i1
-  // CHECK: aux.record_int %[[M12]]#1 : i1
-  aux.record_int %m2 : i1
+  // CHECK: qcc.record_int %[[M0]] : i1
+  qcc.record_int %m0 : i1
+  // CHECK: qcc.record_int %[[M12]]#0 : i1
+  qcc.record_int %m1 : i1
+  // CHECK: qcc.record_int %[[M12]]#1 : i1
+  qcc.record_int %m2 : i1
   return
 }
 

@@ -191,4 +191,59 @@ def Qcc_RefStoreOp : Op<Qcc_Dialect, "ref.store"> {
   let hasVerifier = 1;
 }
 
+//===----------------------------------------------------------------------===//
+// Output recording
+//===----------------------------------------------------------------------===//
+
+def Qcc_RecordIntOp : Op<Qcc_Dialect, "record_int"> {
+  // TODO: add memory effects
+  let summary = "records an integer as an output of the program";
+  let description = [{
+        Records `value` as the next output of the program. It lowers to the QIR runtime function
+
+        ```llvm
+        llvm.func @__quantum__rt__int_record_output(i64, !llvm.ptr)
+        ```
+
+        whose second argument, the label, is a dummy for now.
+
+        Example:
+        ```mlir
+        func.func @main() attributes {qcc.entry_point} {
+          ...
+          qcc.record_int %m7 : i1
+          return
+        }
+        ```
+    }];
+
+  let arguments = (ins AnyInteger:$value);
+
+  let assemblyFormat = "$value attr-dict `:` type($value)";
+}
+
+def Qcc_RecordMemRefOp : Op<Qcc_Dialect, "record_memref"> {
+  // TODO: add memory effects
+  let summary = "records an array of integers as an output of the program";
+  let description = [{
+        Records the elements of `value`, a flat memref of static shape, as the next output of the program. It lowers
+        to one call of the QIR runtime function `__quantum__rt__array_record_output` followed by one
+        `__quantum__rt__int_record_output` per element, whose labels are dummies for now.
+
+        Example:
+        ```mlir
+        func.func @main() attributes {qcc.entry_point} {
+          ...
+          qcc.record_memref %buffer : memref<4xi64>
+          return
+        }
+        ```
+    }];
+
+  let arguments = (ins MemRefOf<[AnyInteger]>:$value);
+
+  let assemblyFormat = "$value attr-dict `:` type($value)";
+  let hasVerifier = 1;
+}
+
 #endif // INCLUDE_QCC_DIALECT_QCC_IR_QCCOPS_TD_

@@ -11,7 +11,7 @@ func.func @main() attributes { qcc.entry_point } {
     }
 
     %m2 = qc.measure %1 : !qc.qubit -> i1
-    aux.record_int %m2 : i1
+    qcc.record_int %m2 : i1
     return
 }
 

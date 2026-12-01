@@ -12,17 +12,17 @@ func.func @partly_observed() {
   %a0, %b0 = magic.init : !a, !b
   %a1, %b1 = magic.shuttle %a0, %b0 : !a, !b -> !as, !bs
   %m0, %m2, %m3 = magic.mzd %b1 : !bs -> i1, i1, i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
 // CHECK:      %[[A:.*]], %[[B:.*]] = magic.shuttle
 // CHECK-NEXT: %[[MB:.*]]:3 = magic.mzd %[[B]] : !{{.*}} -> i1, i1, i1
 // CHECK-NEXT: %[[MA:.*]] = magic.mzd %[[A]] : !{{.*}} -> i1
-// CHECK-NEXT: aux.record_int %[[MB]]#0 : i1
-// CHECK-NEXT: aux.record_int %[[MA]] {magic.garbage_result} : i1
-// CHECK-NEXT: aux.record_int %[[MB]]#1 {magic.garbage_result} : i1
-// CHECK-NEXT: aux.record_int %[[MB]]#2 {magic.garbage_result} : i1
+// CHECK-NEXT: qcc.record_int %[[MB]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[MA]] {magic.garbage_result} : i1
+// CHECK-NEXT: qcc.record_int %[[MB]]#1 {magic.garbage_result} : i1
+// CHECK-NEXT: qcc.record_int %[[MB]]#2 {magic.garbage_result} : i1
 // CHECK-NEXT: return
 
 // -----
@@ -35,15 +35,15 @@ func.func @partly_observed() {
 func.func @complete() {
   %a0, %b0 = magic.init : !a, !b
   %m0, %m1 = magic.mzd %a0 : !a -> i1, i1
-  aux.record_int %m1 : i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
 // CHECK:      %[[INIT:.*]]:2 = magic.init
 // CHECK-NEXT: %[[M:.*]]:2 = magic.mzd %[[INIT]]#0
-// CHECK-NEXT: aux.record_int %[[M]]#1 : i1
-// CHECK-NEXT: aux.record_int %[[M]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[M]]#1 : i1
+// CHECK-NEXT: qcc.record_int %[[M]]#0 : i1
 // CHECK-NEXT: return
 
 // -----

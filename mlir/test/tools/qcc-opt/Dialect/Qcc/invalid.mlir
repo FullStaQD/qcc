@@ -247,3 +247,35 @@ func.func @dealloc_static_qubit() {
   qcc.dealloc %q : !qcc.qubit_ref
   return
 }
+
+// -----
+
+func.func @record_int_of_float(%x: f64) {
+  // expected-error @+1 {{invalid kind of type specified: expected builtin.integer, but found 'f64'}}
+  qcc.record_int %x : f64
+  return
+}
+
+// -----
+
+func.func @record_memref_of_rank_two(%buffer: memref<2x2xi64>) {
+  // expected-error @+1 {{'qcc.record_memref' op expected a flat memref but got memref with rank 2 and layout}}
+  qcc.record_memref %buffer : memref<2x2xi64>
+  return
+}
+
+// -----
+
+func.func @record_memref_of_dynamic_shape(%buffer: memref<?xi64>) {
+  // expected-error @+1 {{'qcc.record_memref' op expected memref to have a fully static shape, but got dynamic shape 'memref<?xi64>'}}
+  qcc.record_memref %buffer : memref<?xi64>
+  return
+}
+
+// -----
+
+func.func @record_memref_of_floats(%buffer: memref<4xf64>) {
+  // expected-error @+1 {{'qcc.record_memref' op operand #0 must be memref of integer values, but got 'memref<4xf64>'}}
+  qcc.record_memref %buffer : memref<4xf64>
+  return
+}

@@ -134,10 +134,10 @@ func.func @couplings_cancel() {
 func.func @measurements_last() {
   %a0, %b0 = magic.init : !a, !b
   %m0 = magic.mzd %a0 : !a -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   %b1 = magic.zxz %b0 ions [1] {z1 = [0.0], x = [3.1415926535897931], z2 = [0.0]} : !b
   %m1 = magic.mzd %b1 : !b -> i1
-  aux.record_int %m1 : i1
+  qcc.record_int %m1 : i1
   return
 }
 
@@ -146,8 +146,8 @@ func.func @measurements_last() {
 // CHECK-NEXT: %[[B1:.*]] = magic.zxz %[[INIT]]#1 ions [1]
 // CHECK-NEXT: %[[M0:.*]] = magic.mzd %[[INIT]]#0 : !chain -> i1
 // CHECK-NEXT: %[[M1:.*]] = magic.mzd %[[B1]] : !chain1 -> i1
-// CHECK-NEXT: aux.record_int %[[M0]] : i1
-// CHECK-NEXT: aux.record_int %[[M1]] : i1
+// CHECK-NEXT: qcc.record_int %[[M0]] : i1
+// CHECK-NEXT: qcc.record_int %[[M1]] : i1
 // CHECK-NEXT: return
 
 // -----

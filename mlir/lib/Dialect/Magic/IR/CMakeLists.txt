@@ -10,6 +10,5 @@ add_mlir_dialect_library(
   MLIRSupport
   MLIRSideEffectInterfaces
   MLIRFuncDialect
-  QCCAuxDialect
   QCCQccDialect
   QCCDialectUtils)

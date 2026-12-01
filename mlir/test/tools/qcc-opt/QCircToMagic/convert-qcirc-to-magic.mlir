@@ -13,10 +13,10 @@ func.func @two_traps() attributes {qcc.entry_point} {
   %q1_2, %m1 = qcirc.measure z %q1_1 : !qcc.qubit -> i1
   %q2, %m2 = qcirc.measure z %q#2 : !qcc.qubit -> i1
   %q3_2, %m3 = qcirc.measure z %q3_1 : !qcc.qubit -> i1
-  aux.record_int %m2 : i1
-  aux.record_int %m3 : i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  qcc.record_int %m3 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
   return
 }
 
@@ -28,10 +28,10 @@ func.func @two_traps() attributes {qcc.entry_point} {
 // CHECK-NEXT: %[[MA:.*]]:2 = magic.mzd %[[A2]] : !chain -> i1, i1
 // CHECK-NEXT: %[[MB:.*]]:2 = magic.mzd %[[B2]] : !chain1 -> i1, i1
 // Records keep their order:
-// CHECK-NEXT: aux.record_int %[[MB]]#0 : i1
-// CHECK-NEXT: aux.record_int %[[MB]]#1 : i1
-// CHECK-NEXT: aux.record_int %[[MA]]#0 : i1
-// CHECK-NEXT: aux.record_int %[[MA]]#1 : i1
+// CHECK-NEXT: qcc.record_int %[[MB]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[MB]]#1 : i1
+// CHECK-NEXT: qcc.record_int %[[MA]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[MA]]#1 : i1
 // CHECK-NEXT: return
 
 // -----
@@ -42,7 +42,7 @@ func.func @gate_after_other_measurement() {
   %q:2 = qcc.static [0, 1] : !qcc.qubit
   %a = arith.constant 0.5 : f64
   %q0, %m0 = qcirc.measure z %q#0 : !qcc.qubit -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   %q1 = qcirc.single rz(%a) %q#1 : f64, !qcc.qubit
   return
 }
@@ -50,7 +50,7 @@ func.func @gate_after_other_measurement() {
 // CHECK:      %[[INIT:.*]]:2 = magic.init : !chain, !chain1
 // CHECK-NEXT: %[[C1:.*]] = magic.rz %[[INIT]]#0 ions [1] {angles = [5.000000e-01]} : !chain
 // CHECK-NEXT: %[[M:.*]]:2 = magic.mzd %[[C1]] : !chain -> i1, i1
-// CHECK-NEXT: aux.record_int %[[M]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[M]]#0 : i1
 // CHECK-NEXT: return
 
 // -----
@@ -62,14 +62,14 @@ func.func @partly_observed() {
   %a = arith.constant 0.5 : f64
   %q0, %m0 = qcirc.measure z %q#0 : !qcc.qubit -> i1
   %q3 = qcirc.single rz(%a) %q#3 : f64, !qcc.qubit
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
 // CHECK:      %[[INIT:.*]]:2 = magic.init : !chain, !chain1
 // CHECK-NEXT: magic.rz %[[INIT]]#1 ions [3] {angles = [5.000000e-01]} : !chain1
 // CHECK-NEXT: %[[M:.*]]:2 = magic.mzd %[[INIT]]#0 : !chain -> i1, i1
-// CHECK-NEXT: aux.record_int %[[M]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[M]]#0 : i1
 // CHECK-NEXT: return
 
 // -----
@@ -84,14 +84,14 @@ func.func @sparse_indices() {
   %a = arith.constant 0.5 : f64
   %q5 = qcirc.single rz(%a) %q#1 : f64, !qcc.qubit
   %q2, %m2 = qcirc.measure z %q#0 : !qcc.qubit -> i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
 // CHECK:      %[[INIT:.*]]:2 = magic.init : !chain, !chain1
 // CHECK-NEXT: %[[C1:.*]] = magic.rz %[[INIT]]#0 ions [1] {angles = [5.000000e-01]} : !chain
 // CHECK-NEXT: %[[M:.*]]:2 = magic.mzd %[[C1]] : !chain -> i1, i1
-// CHECK-NEXT: aux.record_int %[[M]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[M]]#0 : i1
 // CHECK-NEXT: return
 
 // -----

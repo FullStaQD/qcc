@@ -30,8 +30,8 @@ builtin.module @jasp_module {
 // CHECK-MLIR-NEXT:   %[[C4:.*]] = magic.sym_zxz %[[C3]] ions [0]
 // CHECK-MLIR-NEXT:   %[[C5:.*]] = magic.sym_zxz %[[C4]] ions [1]
 // CHECK-MLIR-NEXT:   %[[M:.*]]:2 = magic.mzd %[[C5]] : !chain -> i1, i1
-// CHECK-MLIR-NEXT:   aux.record_int %[[M]]#0 : i1
-// CHECK-MLIR-NEXT:   aux.record_int %[[M]]#1 : i1
+// CHECK-MLIR-NEXT:   qcc.record_int %[[M]]#0 : i1
+// CHECK-MLIR-NEXT:   qcc.record_int %[[M]]#1 : i1
 // CHECK-MLIR-NEXT:   return
 
 // CHECK-TXT:      OPENQASM 3.0;

@@ -7,9 +7,9 @@
 //
 // ===----------------------------------------------------------------------===//
 
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
 #include "qcc/Dialect/Magic/IR/Magic.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h" // IWYU pragma: keep
+#include "qcc/Dialect/Qcc/IR/Qcc.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/Block.h"
@@ -83,7 +83,7 @@ static void recordUnrecordedResults(Block& block) {
   OpBuilder builder(block.getTerminator());
   const MagicDialect::GarbageResultAttrHelper garbageResult(builder.getContext());
   for (auto [ion, bit] : unrecorded) {
-    auto record = aux::RecordIntOp::create(builder, bit.getLoc(), bit);
+    auto record = qcc::RecordIntOp::create(builder, bit.getLoc(), bit);
     garbageResult.setAttr(record, builder.getUnitAttr());
   }
 }

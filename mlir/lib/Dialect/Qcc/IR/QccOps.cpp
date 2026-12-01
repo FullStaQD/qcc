@@ -411,3 +411,19 @@ LogicalResult RefStoreOp::verify() {
   }
   return success();
 }
+
+//===----------------------------------------------------------------------===//
+// RecordMemRefOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult RecordMemRefOp::verify() {
+  MemRefType type = getValue().getType();
+  if (type.getRank() != 1 || !type.getLayout().isIdentity()) {
+    return emitOpError() << "expected a flat memref but got memref with rank " << type.getRank() << " and layout "
+                         << type.getLayout();
+  }
+  if (!type.hasStaticShape()) {
+    return emitOpError() << "expected memref to have a fully static shape, but got dynamic shape " << type;
+  }
+  return success();
+}

@@ -7,8 +7,8 @@
 //
 // ===----------------------------------------------------------------------===//
 
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
 #include "qcc/Dialect/Magic/IR/Magic.h"
+#include "qcc/Dialect/Qcc/IR/Qcc.h"
 
 #include "mlir/IR/Attributes.h"
 #include "mlir/IR/BuiltinAttributes.h"
@@ -70,8 +70,8 @@ LogicalResult MagicDialect::verifyOperationAttribute(Operation* op, NamedAttribu
   const StringRef name = attr.getName().getValue();
 
   if (name == GarbageResultAttrHelper::getNameStr()) {
-    if (!isa<qcc::aux::RecordIntOp>(op)) {
-      return op->emitOpError() << "attribute '" << name << "' is only valid on 'aux.record_int'";
+    if (!isa<qcc::RecordIntOp>(op)) {
+      return op->emitOpError() << "attribute '" << name << "' is only valid on 'qcc.record_int'";
     }
     if (!isa<UnitAttr>(attr.getValue())) {
       return op->emitOpError() << "attribute '" << name << "' must be a unit attribute, got " << attr.getValue();

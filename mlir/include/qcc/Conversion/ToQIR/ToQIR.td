@@ -39,7 +39,7 @@ def ConvertQRefToQIR : Pass<"convert-qref-to-qir", "mlir::func::FuncOp"> {
       - `qref` gates, measurements and resets are translated to QIR QIS function calls. A static qubit becomes the
         pointer whose address is its index.
       - Only the llvm dialect (in the function body) is considered legal after this pass.
-      - TODO: To support some kind of output recording: We lower `aux.record_bool` to the
+      - TODO: To support some kind of output recording: We lower `qcc.record_bool` to the
         bool recording function. Currently no other output recording function are in use.
 
       The pass only translates gates 1:1 and never decomposes them. It fails if this is not possible.

@@ -21,7 +21,7 @@ func.func @main() attributes { qcc.entry_point } {
     }
     // Without a record, the whole program would be erased as dead code.
     %r = qc.measure %0 : !qc.qubit -> i1
-    aux.record_int %r : i1
+    qcc.record_int %r : i1
     return
 }
 

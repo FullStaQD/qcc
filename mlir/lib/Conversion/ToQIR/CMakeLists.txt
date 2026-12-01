@@ -7,7 +7,6 @@ add_mlir_conversion_library(
   # Dialects
   MLIRFuncDialect
   MLIRLLVMDialect
-  QCCAuxDialect
   QCCQccDialect
   QCCQRefDialect
   # Conversion infra

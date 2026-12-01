@@ -7,11 +7,11 @@
 //
 // ===----------------------------------------------------------------------===//
 
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
 #include "qcc/Dialect/Magic/Device/MagicDevice.h"
 #include "qcc/Dialect/Magic/IR/Magic.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h" // IWYU pragma: keep
 #include "qcc/Dialect/Magic/Transforms/Timing.h"
+#include "qcc/Dialect/Qcc/IR/Qcc.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/Diagnostics.h"
@@ -66,11 +66,11 @@ private:
       op->emitOpError() << "is not native to the device and must be lowered before export";
       valid = false;
     }
-    if (auto record = dyn_cast<aux::RecordIntOp>(op); record && !record.getValue().getDefiningOp<MZDOp>()) {
+    if (auto record = dyn_cast<qcc::RecordIntOp>(op); record && !record.getValue().getDefiningOp<MZDOp>()) {
       record.emitOpError() << "records a value that is not a 'magic.mzd' result; a program records its measurements";
       valid = false;
     }
-    if (isa<aux::RecordMemRefOp>(op)) {
+    if (isa<qcc::RecordMemRefOp>(op)) {
       op->emitOpError() << "is not supported: a program records its measurements one by one";
       valid = false;
     }
@@ -93,9 +93,9 @@ private:
   void verifyMeasurements() {
     function.walk([&](MZDOp mzd) {
       for (auto [ion, bit] : llvm::zip_equal(mzd.getChain().getType().getIons(), mzd.getBits())) {
-        if (!bit.use_empty() && (!bit.hasOneUse() || !isa<aux::RecordIntOp>(*bit.user_begin()))) {
+        if (!bit.use_empty() && (!bit.hasOneUse() || !isa<qcc::RecordIntOp>(*bit.user_begin()))) {
           mzd.emitOpError() << "must have its result for ion " << ion
-                            << " recorded by at most one 'aux.record_int' and used nowhere else";
+                            << " recorded by at most one 'qcc.record_int' and used nowhere else";
           valid = false;
         }
       }
@@ -105,8 +105,8 @@ private:
   /// The garbage records come last, so that the results of the program are the leading bits of the output.
   void verifyGarbageRecords() {
     const MagicDialect::GarbageResultAttrHelper garbageResult(function.getContext());
-    aux::RecordIntOp firstGarbage;
-    function.walk([&](aux::RecordIntOp record) {
+    qcc::RecordIntOp firstGarbage;
+    function.walk([&](qcc::RecordIntOp record) {
       if (garbageResult.isAttrPresent(record)) {
         if (!firstGarbage) {
           firstGarbage = record;

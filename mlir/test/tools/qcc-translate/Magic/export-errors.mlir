@@ -15,7 +15,7 @@ func.func @main() attributes {qcc.entry_point} {
 func.func @main() attributes {qcc.entry_point} {
   %a0 = magic.init : !a
   %m0 = magic.mzd %a0 : !a -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -23,7 +23,7 @@ func.func @main() attributes {qcc.entry_point} {
 func.func @other() attributes {qcc.entry_point} {
   %a0 = magic.init : !a
   %m0 = magic.mzd %a0 : !a -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -40,7 +40,7 @@ module attributes {qcc.device = #magic.device<name = "one-ion", time_unit_ns = 1
     // expected-error @below {{cannot be exported: the format has native magic ops and records only}}
     call @classical() : () -> ()
     %m0 = magic.mzd %a0 : !a -> i1
-    aux.record_int %m0 : i1
+    qcc.record_int %m0 : i1
     return
   }
 }

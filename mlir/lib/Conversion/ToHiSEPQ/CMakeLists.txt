@@ -9,7 +9,6 @@ add_mlir_conversion_library(
   MLIRLLVMDialect
   MLIRSCFDialect
   MLIRVectorDialect
-  QCCAuxDialect
   QCCQccDialect
   QCCQCFDialect
   QCCQVecDialect
