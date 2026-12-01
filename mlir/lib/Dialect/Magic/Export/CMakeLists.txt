@@ -7,7 +7,6 @@ add_mlir_library(
   MLIRSupport
   MLIRFuncDialect
   MLIRTranslateLib
-  QCCAuxDialect
   QCCMagicDevice
   QCCMagicDialect
   QCCQccDialect

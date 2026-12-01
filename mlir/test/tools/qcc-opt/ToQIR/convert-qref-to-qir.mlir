@@ -65,13 +65,13 @@ func.func @record_int() attributes { qcc.entry_point } {
     // CHECK:           %[[INT:.*]] = arith.constant 42 : i64
 
     // Several records are wrapped in a tuple, announced at the first record.
-    aux.record_int %bit : i1
+    qcc.record_int %bit : i1
     // CHECK:           %[[COUNT:.*]] = llvm.mlir.constant(2 : i64) : i64
     // CHECK:           %[[LABEL_PTR_0:.*]] = llvm.mlir.addressof @".qir_dummy_label" : !llvm.ptr
     // CHECK:           llvm.call @__quantum__rt__tuple_record_output(%[[COUNT]], %[[LABEL_PTR_0]]) : (i64, !llvm.ptr) -> ()
     // CHECK:           %[[LABEL_PTR_1:.*]] = llvm.mlir.addressof @".qir_dummy_label" : !llvm.ptr
     // CHECK:           llvm.call @__quantum__rt__bool_record_output(%[[BIT]], %[[LABEL_PTR_1]]) : (i1, !llvm.ptr) -> ()
-    aux.record_int %int : i64
+    qcc.record_int %int : i64
     // CHECK:           %[[LABEL_PTR_2:.*]] = llvm.mlir.addressof @".qir_dummy_label" : !llvm.ptr
     // CHECK:           llvm.call @__quantum__rt__int_record_output(%[[INT]], %[[LABEL_PTR_2]]) : (i64, !llvm.ptr) -> ()
     return
@@ -80,7 +80,7 @@ func.func @record_int() attributes { qcc.entry_point } {
 // CHECK-LABEL:  func.func @record_memref()
 func.func @record_memref() -> i64 attributes { qcc.entry_point } {
     %t = memref.alloc() : memref<3xi64>
-    aux.record_memref %t : memref<3xi64>
+    qcc.record_memref %t : memref<3xi64>
     %exit_code = arith.constant 0 : i64
     return %exit_code : i64
 }
@@ -115,13 +115,13 @@ func.func @structured_output_recording() -> i64 attributes { qcc.entry_point } {
     %q = qcc.static_ref [5] : !qcc.qubit_ref
     %m = qref.measure z %q : !qcc.qubit_ref -> i1
     // CHECK:           %[[MR5:.*]] = llvm.call @__quantum__rt__read_result(%[[RP5:.*]]) : (!llvm.ptr) -> i1
-    aux.record_int %m : i1
+    qcc.record_int %m : i1
     // CHECK:           %[[LLVM_CONST:.*]] = llvm.mlir.constant(2 : i64) : i64
     // CHECK:           %[[LABEL_PTR_0:.*]] = llvm.mlir.addressof @".qir_dummy_label" : !llvm.ptr
     // CHECK:           llvm.call @__quantum__rt__tuple_record_output(%[[LLVM_CONST]], %[[LABEL_PTR_0]]) : (i64, !llvm.ptr) -> ()
     // CHECK:           %[[LABEL_PTR_1:.*]] = llvm.mlir.addressof @".qir_dummy_label" : !llvm.ptr
     // CHECK:           llvm.call @__quantum__rt__bool_record_output(%[[MR5]], %[[LABEL_PTR_1]]) : (i1, !llvm.ptr) -> ()
-    aux.record_memref %ref : memref<3xi64>
+    qcc.record_memref %ref : memref<3xi64>
     // CHECK:           %[[LABEL_PTR_2:.*]] = llvm.mlir.addressof @".qir_dummy_label" : !llvm.ptr
     // CHECK:           %[[LLVM_CONST_1:.*]] = llvm.mlir.constant(3 : i64) : i64
     // CHECK:           llvm.call @__quantum__rt__array_record_output(%[[LLVM_CONST_1]], %[[LABEL_PTR_2]]) : (i64, !llvm.ptr) -> ()
@@ -160,5 +160,5 @@ llvm.func @__quantum__qis__t__adj(!llvm.ptr)
 llvm.func @__quantum__qis__cx__body(!llvm.ptr, !llvm.ptr)
 llvm.func @__quantum__qis__rz__body(f64, !llvm.ptr)
 
-// The label needed to lower `aux.record_int` to its corresponding runtime function:
+// The label needed to lower `qcc.record_int` to its corresponding runtime function:
 llvm.mlir.global internal constant @".qir_dummy_label"("dummy_label\00") {addr_space = 0 : i32}

@@ -9,13 +9,12 @@
 
 #include "qcc/QuantumDevice/Magic/MagicPipeline.h"
 
-#include "qcc/Conversion/Aux_/AuxOutputRecording.h"
-#include "qcc/Conversion/Aux_/AuxUnpackRecordInt.h"
 #include "qcc/Conversion/QCToQRef/QCToQRef.h"
 #include "qcc/Conversion/QCircToMagic/QCircToMagic.h"
 #include "qcc/Conversion/QRefToQCirc/QRefToQCirc.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h"
 #include "qcc/Dialect/QCirc/Transforms/Passes.h"
+#include "qcc/Dialect/Qcc/Transforms/Passes.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Pass/PassManager.h"
@@ -25,8 +24,8 @@ namespace qcc {
 
 void addLoweringPassesMagic(mlir::PassManager& pm) {
   // The classical output: one record per measured bit.
-  pm.addPass(qcc::createAuxOutputRecording());
-  pm.addPass(qcc::createAuxUnpackRecordInt());
+  pm.addPass(qcc::createConvertReturnToOutputRecording());
+  pm.addPass(qcc::createQccUnpackRecordInt());
 
   // qc -> qref -> qcirc
   mlir::OpPassManager& lowering = pm.nest<mlir::func::FuncOp>();

@@ -104,3 +104,14 @@ func.func @dealloc_parts() {
   qcc.dealloc %both : tensor<3x!qcc.qubit_ref>
   return
 }
+
+// CHECK-LABEL: func.func @record
+func.func @record(%bit: i1, %int: i64, %buffer: memref<4xi64>) attributes {qcc.entry_point} {
+  // CHECK: qcc.record_int %{{.*}} : i1
+  qcc.record_int %bit : i1
+  // CHECK: qcc.record_int %{{.*}} : i64
+  qcc.record_int %int : i64
+  // CHECK: qcc.record_memref %{{.*}} : memref<4xi64>
+  qcc.record_memref %buffer : memref<4xi64>
+  return
+}

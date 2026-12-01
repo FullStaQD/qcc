@@ -5,7 +5,7 @@ func.func @gate_after_measurement() {
   %q:2 = qcc.static [1, 2] : !qcc.qubit
   %a = arith.constant 0.5 : f64
   %q0, %m0 = qcirc.measure z %q#0 : !qcc.qubit -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   // expected-error @+1 {{acts on qubit 1 after its measurement, but convert-qcirc-to-magic expects no gate on a qubit after its measurement}}
   %a1, %b1 = qcirc.pair rzz(%a) %q#1, %q0 : f64, !qcc.qubit
   return
@@ -45,10 +45,10 @@ func.func @too_many_qubits() {
 // for earlier error reporting.
 func.func @recorded_twice() {
   %q = qcc.static [0] : !qcc.qubit
-  // expected-error @+1 {{has its result used other than by one 'aux.record_int', which convert-qcirc-to-magic does not support}}
+  // expected-error @+1 {{has its result used other than by one 'qcc.record_int', which convert-qcirc-to-magic does not support}}
   %q0, %m0 = qcirc.measure z %q : !qcc.qubit -> i1
-  aux.record_int %m0 : i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -106,6 +106,6 @@ func.func @classical_record() {
   %q = qcc.static [0] : !qcc.qubit
   %c1 = arith.constant 1 : i64
   // expected-error @+1 {{records a value that is not a measurement result, which convert-qcirc-to-magic does not support}}
-  aux.record_int %c1 : i64
+  qcc.record_int %c1 : i64
   return
 }

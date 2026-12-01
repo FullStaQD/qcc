@@ -27,10 +27,10 @@ func.func @main() attributes { qcc.entry_point } {
   %m1 = qc.measure %q1 : !qc.qubit -> i1
   %m2 = qc.measure %q2 : !qc.qubit -> i1
   %m3 = qc.measure %q3 : !qc.qubit -> i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
-  aux.record_int %m3 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  qcc.record_int %m3 : i1
   return
 }
 
@@ -44,5 +44,5 @@ func.func @main() attributes { qcc.entry_point } {
 // CHECK-NEXT:    magic.active_zz
 // CHECK-NEXT:    magic.zxz %{{.*}} ions [3]
 // CHECK-NEXT:    magic.mzd %{{.*}} : !chain -> i1, i1, i1, i1
-// CHECK-COUNT-4: aux.record_int
+// CHECK-COUNT-4: qcc.record_int
 // CHECK-NEXT:    return

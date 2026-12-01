@@ -8,8 +8,6 @@
 // ===----------------------------------------------------------------------===//
 
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
-#include "qcc/Conversion/Aux_/AuxOutputRecording.h"
-#include "qcc/Conversion/Aux_/AuxUnpackRecordInt.h"
 #include "qcc/Conversion/JaspToQC/JaspToQC.h"
 #include "qcc/Conversion/OQ3ToQRef/OQ3ToQRef.h"
 #include "qcc/Conversion/QCToQRef/QCToQRef.h"
@@ -71,8 +69,8 @@ int main(int argc, char** argv) {
   qcc::registerConvertQRefToQIR();
   qcc::registerPrepToQIR();
   qcc::registerFinalizeToQIR();
-  qcc::registerAuxOutputRecording();
-  qcc::registerAuxUnpackRecordInt();
+  qcc::registerConvertReturnToOutputRecording();
+  qcc::registerQccUnpackRecordInt();
   qcc::registerJaspCheckStaticQubitAllocation();
   qcc::registerConvertMemrefToStaticQubits();
   mlir::registerConvertFuncToLLVMPass();

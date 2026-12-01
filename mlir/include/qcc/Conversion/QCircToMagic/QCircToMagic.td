@@ -14,7 +14,7 @@ def ConvertQCircToMagic : Pass<"convert-qcirc-to-magic", "mlir::func::FuncOp"> {
 
   let description = [{
       Converts gate by gate, in program order. Expects the gates `single u_zxz`, `single rz` and `pair rzz` with
-      constant angles and `measure z`. A measured bit is recorded by one `aux.record_int` or left unused. Anything else
+      constant angles and `measure z`. A measured bit is recorded by one `qcc.record_int` or left unused. Anything else
       is rejected.
 
       The qubit of `qcc.static` at position `i` becomes ion `i`. If all ions fit into trap 0 they go there. Otherwise
@@ -36,7 +36,7 @@ def ConvertQCircToMagic : Pass<"convert-qcirc-to-magic", "mlir::func::FuncOp"> {
       %q:3 = qcc.static [0, 1, 2] : !qcc.qubit
       %q0 = qcirc.single rz(%theta) %q#0 : f64, !qcc.qubit
       %q0_1, %bit = qcirc.measure z %q0 : !qcc.qubit -> i1
-      aux.record_int %bit : i1
+      qcc.record_int %bit : i1
       %q1, %q2 = qcirc.pair rzz(%theta) %q#1, %q#2 : f64, !qcc.qubit
       ```
 
@@ -48,7 +48,7 @@ def ConvertQCircToMagic : Pass<"convert-qcirc-to-magic", "mlir::func::FuncOp"> {
       %c2 = magic.active_zz %c1 {angles = dense<[[0.0, 0.0, 0.0], [0.0, 0.0, 0.5], [0.0, 0.5, 0.0]]>
                                      : tensor<3x3xf64>} : !chain
       %bits:3 = magic.mzd %c2 : !chain -> i1, i1, i1
-      aux.record_int %bits#0 : i1
+      qcc.record_int %bits#0 : i1
       ```
   }];
 

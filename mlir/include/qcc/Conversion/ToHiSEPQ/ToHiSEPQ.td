@@ -121,7 +121,7 @@ def ConvertQVecToHiSEPQIntrinsics : Pass<"convert-qvec-to-hisepq-intrinsics", "m
       outcomes and drops the rest without warning. So larger measurements, which `qvec-merge` may create, are split
       into chunks of at most 32 qubits. Revisit once HiSEP-Q has a proper readback.
 
-      `aux.record_int` and `aux.record_memref` are erased, so the program produces no output.
+      `qcc.record_int` and `qcc.record_memref` are erased, so the program produces no output.
       TODO: Support them once HiSEP-Q specifies the corresponding QISA operations.
   }];
 

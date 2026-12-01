@@ -15,13 +15,13 @@
 
 #include "qcc/Target/HiSEPQ/HiSEPQTarget.h"
 
-#include "qcc/Conversion/Aux_/AuxOutputRecording.h"
 #include "qcc/Conversion/QCToQRef/QCToQRef.h"
 #include "qcc/Conversion/QCircToQVec/QCircToQVec.h"
 #include "qcc/Conversion/QRefToQCirc/QRefToQCirc.h"
 #include "qcc/Conversion/ToHiSEPQ/HiSEPQMachine.h"
 #include "qcc/Conversion/ToHiSEPQ/ToHiSEPQ.h"
 #include "qcc/Dialect/QVec/Transforms/Passes.h"
+#include "qcc/Dialect/Qcc/Transforms/Passes.h"
 #include "qcc/Target/QIR/QIRTarget.h"
 #include "qcc/Target/TargetRegistry.h"
 
@@ -163,9 +163,9 @@ mlir::LogicalResult addLoweringPassesHiSEPQ(mlir::PassManager& pm, llvm::ArrayRe
     return mlir::failure();
   }
 
-  // Turn the results of the entry point into `aux.record_*`.
+  // Turn the results of the entry point into `qcc.record_*`.
   // TODO: `convert-qvec-to-hisepq-intrinsics` erases them until HiSEP-Q defines how a program reports results.
-  pm.addPass(qcc::createAuxOutputRecording());
+  pm.addPass(qcc::createConvertReturnToOutputRecording());
 
   // qc -> qref -> qcirc -> qvec -> QV intrinsics
   mlir::OpPassManager& toQVec = pm.nest<mlir::func::FuncOp>();

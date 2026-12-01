@@ -23,9 +23,9 @@ func.func @gaps() {
   %b3 = magic.delay %b2 {ticks = 10} : !bsi
   %m5 = magic.mzd %a3 : !as -> i1
   %m2, %m7 = magic.mzd %b3 : !bsi -> i1, i1
-  aux.record_int %m7 : i1
-  aux.record_int %m2 : i1
-  aux.record_int %m5 : i1
+  qcc.record_int %m7 : i1
+  qcc.record_int %m2 : i1
+  qcc.record_int %m5 : i1
   return
 }
 
@@ -37,9 +37,9 @@ func.func @gaps() {
 // CHECK-NEXT: %[[B3:.*]] = magic.delay %[[B2]] {ticks = 10 : i64} : ![[BSI]]
 // CHECK-NEXT: %[[MA:.*]] = magic.mzd %[[A3]] : ![[AS]] -> i1
 // CHECK-NEXT: %[[MB:.*]]:2 = magic.mzd %[[B3]] : ![[BSI]] -> i1, i1
-// CHECK-NEXT: aux.record_int %[[MB]]#1 : i1
-// CHECK-NEXT: aux.record_int %[[MB]]#0 : i1
-// CHECK-NEXT: aux.record_int %[[MA]] : i1
+// CHECK-NEXT: qcc.record_int %[[MB]]#1 : i1
+// CHECK-NEXT: qcc.record_int %[[MB]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[MA]] : i1
 
 // -----
 

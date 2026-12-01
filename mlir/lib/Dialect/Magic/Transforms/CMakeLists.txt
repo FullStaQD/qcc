@@ -16,7 +16,7 @@ add_mlir_dialect_library(
   MLIRPass
   MLIRSupport
   MLIRFuncDialect
-  QCCAuxDialect
   QCCMagicDevice
   QCCMagicDialect
+  QCCQccDialect
   QCCDialectUtils)

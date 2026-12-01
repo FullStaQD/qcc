@@ -7,10 +7,9 @@
 //
 // ===----------------------------------------------------------------------===//
 
-#include "qcc/Conversion/Aux_/AuxOutputRecording.h" // IWYU pragma: keep
-
 #include "qcc/Constants.h"
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
+#include "qcc/Dialect/Qcc/IR/Qcc.h"
+#include "qcc/Dialect/Qcc/Transforms/Passes.h" // IWYU pragma: keep
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
@@ -27,8 +26,8 @@
 
 namespace qcc {
 
-#define GEN_PASS_DEF_AUXOUTPUTRECORDING
-#include "qcc/Conversion/Aux_/AuxOutputRecording.h.inc"
+#define GEN_PASS_DEF_CONVERTRETURNTOOUTPUTRECORDING
+#include "qcc/Dialect/Qcc/Transforms/Passes.h.inc"
 
 using namespace mlir;
 
@@ -42,15 +41,14 @@ static bool isMemRefOfIntegers(mlir::Type type) {
 
 namespace {
 
-struct AuxOutputRecording final : public impl::AuxOutputRecordingBase<AuxOutputRecording> {
+struct ConvertReturnToOutputRecording final
+    : public impl::ConvertReturnToOutputRecordingBase<ConvertReturnToOutputRecording> {
 
-  using AuxOutputRecordingBase<AuxOutputRecording>::AuxOutputRecordingBase;
+  using ConvertReturnToOutputRecordingBase::ConvertReturnToOutputRecordingBase;
 
 protected:
   void runOnOperation() override {
-    auto module = cast<mlir::ModuleOp>(getOperation());
-
-    auto walkResult = module.walk([&](func::FuncOp funcOp) {
+    auto walkResult = getOperation().walk([&](func::FuncOp funcOp) {
       if (!funcOp->hasAttr(qcc::entryPointAttrName)) {
         return WalkResult::advance();
       }
@@ -80,10 +78,10 @@ protected:
       for (Value v : oldReturnOperands) {
         Type ty = v.getType();
         if (ty.isInteger()) {
-          aux::RecordIntOp::create(builder, loc, v);
+          RecordIntOp::create(builder, loc, v);
         } else if (isMemRefOfIntegers(ty)) {
           // TODO: Add support for other types as needed.
-          aux::RecordMemRefOp::create(builder, loc, v);
+          RecordMemRefOp::create(builder, loc, v);
         } else {
           funcOp.emitError("Return types other than integers and memory references are not supported.");
           return WalkResult::interrupt();

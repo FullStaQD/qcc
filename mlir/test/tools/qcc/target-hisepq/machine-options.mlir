@@ -50,14 +50,14 @@ func.func @main() attributes { qcc.entry_point } {
     %m6 = qc.measure %q6 : !qc.qubit -> i1
     %m7 = qc.measure %q7 : !qc.qubit -> i1
 
-    aux.record_int %m0 : i1
-    aux.record_int %m1 : i1
-    aux.record_int %m2 : i1
-    aux.record_int %m3 : i1
-    aux.record_int %m4 : i1
-    aux.record_int %m5 : i1
-    aux.record_int %m6 : i1
-    aux.record_int %m7 : i1
+    qcc.record_int %m0 : i1
+    qcc.record_int %m1 : i1
+    qcc.record_int %m2 : i1
+    qcc.record_int %m3 : i1
+    qcc.record_int %m4 : i1
+    qcc.record_int %m5 : i1
+    qcc.record_int %m6 : i1
+    qcc.record_int %m7 : i1
 
     return
 }

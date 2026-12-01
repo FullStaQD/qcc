@@ -27,10 +27,10 @@ func.func @main() attributes {qcc.entry_point} {
   %b6 = magic.delay %b5 {ticks = 4982} : !t1s
   %m1 = magic.mzd %a4 : !t0s -> i1
   %m0, %m2, %m3 = magic.mzd %b6 : !t1s -> i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
-  aux.record_int %m3 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  qcc.record_int %m3 : i1
   return
 }
 
@@ -45,8 +45,8 @@ func.func @measurement_need_no_syncing() {
   %a1 = magic.delay %a0 {ticks = 10} : !t0
   %m0 = magic.mzd %a1 : !t0 -> i1
   %m1 = magic.mzd %b0 : !t1 -> i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
   return
 }
 
@@ -59,7 +59,7 @@ func.func @measurement_need_no_syncing() {
 func.func @partly_observed() {
   %a0, %b0 = magic.init : !t0, !t1
   %m0, %m1 = magic.mzd %a0 : !t0 -> i1, i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -71,8 +71,8 @@ func.func @partly_observed() {
 func.func @garbage_last() {
   %a0 = magic.init : !t0
   %m0, %m1 = magic.mzd %a0 : !t0 -> i1, i1
-  aux.record_int %m1 : i1
-  aux.record_int %m0 {magic.garbage_result} : i1 // garbage comes after other records.
+  qcc.record_int %m1 : i1
+  qcc.record_int %m0 {magic.garbage_result} : i1 // garbage comes after other records.
   return
 }
 
@@ -97,7 +97,7 @@ func.func @two_inits() {
   // expected-error @+1 {{a program has at most one 'magic.init': one op creates the chains of all traps}}
   %b0 = magic.init : !magic.ion_chain<1, []>
   %m0 = magic.mzd %a0 : !t0 -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -107,7 +107,7 @@ func.func @unknown_trap() {
   // expected-error @+1 {{'magic.init' op produces a chain of trap 2, but the device has 2 traps}}
   %a0 = magic.init : !magic.ion_chain<2, [0:1]>
   %m0 = magic.mzd %a0 : !magic.ion_chain<2, [0:1]> -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -119,10 +119,10 @@ func.func @over_capacity() {
   // expected-error @+1 {{'magic.init' op puts 4 ions into trap 0, which holds at most 3}}
   %a0 = magic.init : !t0
   %m0, %m1, %m2, %m3 = magic.mzd %a0 : !t0 -> i1, i1, i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
-  aux.record_int %m2 : i1
-  aux.record_int %m3 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  qcc.record_int %m3 : i1
   return
 }
 
@@ -135,7 +135,7 @@ func.func @not_native() {
   // expected-error @+1 {{'magic.zxz' op is not native to the device and must be lowered before export}}
   %a1 = magic.zxz %a0 ions [0] {z1 = [0.1], x = [0.2], z2 = [0.3]} : !t0
   %m0 = magic.mzd %a1 : !t0 -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -152,8 +152,8 @@ func.func @unbalanced() {
   // expected-error @+1 {{'magic.shuttle' op has unbalanced timing: trap 0 has spent 10 ticks, but trap 1 0; the two traps of a shuttle must have spent the same time}}
   %a2, %b1 = magic.shuttle %a1, %b0 : !t0, !t1 -> !t0s, !t1s
   %m0, %m1 = magic.mzd %b1 : !t1s -> i1, i1
-  aux.record_int %m0 : i1
-  aux.record_int %m1 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
   return
 }
 
@@ -163,10 +163,10 @@ func.func @unbalanced() {
 
 func.func @recorded_twice() {
   %a0 = magic.init : !t0
-  // expected-error @+1 {{'magic.mzd' op must have its result for ion 0 recorded by at most one 'aux.record_int' and used nowhere else}}
+  // expected-error @+1 {{'magic.mzd' op must have its result for ion 0 recorded by at most one 'qcc.record_int' and used nowhere else}}
   %m0 = magic.mzd %a0 : !t0 -> i1
-  aux.record_int %m0 : i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   return
 }
 
@@ -177,10 +177,10 @@ func.func @recorded_twice() {
 func.func @other_record() {
   %a0 = magic.init : !t0
   %m0 = magic.mzd %a0 : !t0 -> i1
-  aux.record_int %m0 : i1
+  qcc.record_int %m0 : i1
   %c = arith.constant 7 : i64
   // expected-error @+1 {{records a value that is not a 'magic.mzd' result; a program records its measurements}}
-  aux.record_int %c : i64
+  qcc.record_int %c : i64
   return
 }
 
@@ -192,8 +192,8 @@ func.func @garbage_not_last() {
   %a0 = magic.init : !t0
   %m0, %m1 = magic.mzd %a0 : !t0 -> i1, i1
   // expected-note @+1 {{the first garbage result is recorded here}}
-  aux.record_int %m0 {magic.garbage_result} : i1
-  // expected-error @+1 {{'aux.record_int' op records a result of the program after a garbage result: the records marked 'magic.garbage_result' come last}}
-  aux.record_int %m1 : i1
+  qcc.record_int %m0 {magic.garbage_result} : i1
+  // expected-error @+1 {{'qcc.record_int' op records a result of the program after a garbage result: the records marked 'magic.garbage_result' come last}}
+  qcc.record_int %m1 : i1
   return
 }

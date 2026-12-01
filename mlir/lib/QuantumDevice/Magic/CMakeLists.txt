@@ -7,9 +7,9 @@ add_mlir_library(
   # Dialects
   MLIRFuncDialect
   # Passes
-  QCCAuxOutputRecording
   QCCMagicTransforms
   QCCQCToQRef
   QCCQCircToMagic
   QCCQCircTransforms
-  QCCQRefToQCirc)
+  QCCQRefToQCirc
+  QCCQccTransforms)

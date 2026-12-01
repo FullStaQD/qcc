@@ -14,8 +14,8 @@ module attributes {qcc.device = #magic.device<name = "one-trap", time_unit_ns = 
     qc.x %q1 : !qc.qubit
     %m0 = qc.measure %q0 : !qc.qubit -> i1
     %m1 = qc.measure %q1 : !qc.qubit -> i1
-    aux.record_int %m0 : i1
-    aux.record_int %m1 : i1
+    qcc.record_int %m0 : i1
+    qcc.record_int %m1 : i1
     return
   }
 }

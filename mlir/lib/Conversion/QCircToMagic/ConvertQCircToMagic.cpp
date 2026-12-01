@@ -15,7 +15,6 @@
 //===----------------------------------------------------------------------===//
 
 #include "qcc/Conversion/QCircToMagic/QCircToMagic.h" // IWYU pragma: keep
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
 #include "qcc/Dialect/Magic/Device/MagicDevice.h"
 #include "qcc/Dialect/Magic/IR/Magic.h"
 #include "qcc/Dialect/QCirc/IR/QCirc.h"
@@ -263,8 +262,8 @@ private:
                                    << " expects no second measurement of a qubit";
     }
     const Value bit = measure.getBit();
-    if (!bit.use_empty() && (!bit.hasOneUse() || !isa<aux::RecordIntOp>(*bit.user_begin()))) {
-      return measure.emitOpError() << "has its result used other than by one 'aux.record_int', which " << passName
+    if (!bit.use_empty() && (!bit.hasOneUse() || !isa<qcc::RecordIntOp>(*bit.user_begin()))) {
+      return measure.emitOpError() << "has its result used other than by one 'qcc.record_int', which " << passName
                                    << " does not support";
     }
     measuredBy[ion] = measure;
@@ -299,7 +298,7 @@ private:
       if (isa_and_present<MagicDialect>(op.getDialect()) || isa<arith::ConstantOp>(op)) {
         continue;
       }
-      if (auto record = dyn_cast<aux::RecordIntOp>(op)) {
+      if (auto record = dyn_cast<qcc::RecordIntOp>(op)) {
         if (!record.getValue().getDefiningOp<MZDOp>()) {
           return record.emitOpError() << "records a value that is not a measurement result, which " << passName
                                       << " does not support";

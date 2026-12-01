@@ -17,8 +17,8 @@ func.func @bell() {
     %b4 = qcirc.single u_zxz(%pi_2, %pi_2, %pi_2) %b3 : f64, !qcc.qubit
     %a4, %ra = qcirc.measure z %a3 : !qcc.qubit -> i1
     %b5, %rb = qcirc.measure z %b4 : !qcc.qubit -> i1
-    aux.record_int %ra : i1
-    aux.record_int %rb : i1
+    qcc.record_int %ra : i1
+    qcc.record_int %rb : i1
     func.return
 }
 
@@ -29,6 +29,6 @@ func.func @bell() {
 // CHECK-NEXT: %[[C4:.*]] = magic.sym_zxz %[[C3]] ions [0] {x = [3.14159265358979{{[0-9]+}}], z = [1.57079632679489{{[0-9]+}}]} : !chain
 // CHECK-NEXT: %[[C5:.*]] = magic.sym_zxz %[[C4]] ions [1] {x = [1.57079632679489{{[0-9]+}}], z = [3.14159265358979{{[0-9]+}}]} : !chain
 // CHECK-NEXT: %[[M:.*]]:2 = magic.mzd %[[C5]] : !chain -> i1, i1
-// CHECK-NEXT: aux.record_int %[[M]]#0 : i1
-// CHECK-NEXT: aux.record_int %[[M]]#1 : i1
+// CHECK-NEXT: qcc.record_int %[[M]]#0 : i1
+// CHECK-NEXT: qcc.record_int %[[M]]#1 : i1
 // CHECK-NEXT: return

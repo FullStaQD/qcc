@@ -10,7 +10,6 @@
 #include "qcc/Constants.h"
 #include "qcc/Conversion/ToQIR/Constants.h"
 #include "qcc/Conversion/ToQIR/ToQIR.h" // IWYU pragma: keep
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
 #include "qcc/Dialect/QRef/IR/QRef.h"
 #include "qcc/Dialect/Qcc/IR/Qcc.h"
 
@@ -143,7 +142,7 @@ static std::tuple<int64_t, Operation*> countRecordsAndGetFirstRecordOp(func::Fun
   Operation* firstRecordOp = nullptr;
 
   funcOp.walk([&](Operation* op) {
-    if (isa<qcc::aux::RecordMemRefOp, qcc::aux::RecordIntOp>(op)) {
+    if (isa<qcc::RecordMemRefOp, qcc::RecordIntOp>(op)) {
       recordCount++;
       if (firstRecordOp == nullptr) {
         firstRecordOp = op;
@@ -275,10 +274,10 @@ struct ResetLowering final : OpConversionPattern<qref::ResetOp> {
   }
 };
 
-struct RecordIntLowering : public OpConversionPattern<aux::RecordIntOp> {
-  using OpConversionPattern<aux::RecordIntOp>::OpConversionPattern;
+struct RecordIntLowering : public OpConversionPattern<qcc::RecordIntOp> {
+  using OpConversionPattern<qcc::RecordIntOp>::OpConversionPattern;
 
-  LogicalResult matchAndRewrite(aux::RecordIntOp op, OpAdaptor adaptor,
+  LogicalResult matchAndRewrite(qcc::RecordIntOp op, OpAdaptor adaptor,
                                 ConversionPatternRewriter& rewriter) const override {
     auto loc = op.getLoc();
     StringRef labelName = qcc::qirDummyLabelGlobalSymbolName;
@@ -304,10 +303,10 @@ struct RecordIntLowering : public OpConversionPattern<aux::RecordIntOp> {
   }
 };
 
-struct RecordMemrefLowering : public OpConversionPattern<aux::RecordMemRefOp> {
-  using OpConversionPattern<aux::RecordMemRefOp>::OpConversionPattern;
+struct RecordMemrefLowering : public OpConversionPattern<qcc::RecordMemRefOp> {
+  using OpConversionPattern<qcc::RecordMemRefOp>::OpConversionPattern;
 
-  LogicalResult matchAndRewrite(aux::RecordMemRefOp op, OpAdaptor adaptor,
+  LogicalResult matchAndRewrite(qcc::RecordMemRefOp op, OpAdaptor adaptor,
                                 ConversionPatternRewriter& rewriter) const override {
     auto loc = op.getLoc();
     auto* ctx = rewriter.getContext();
@@ -395,7 +394,7 @@ protected:
     ConversionTarget target(*ctx);
     target.addLegalDialect<LLVM::LLVMDialect>();
     target.addIllegalDialect<qref::QRefDialect>();
-    target.addIllegalDialect<qcc::aux::AuxDialect>();
+    target.addIllegalOp<qcc::RecordIntOp, qcc::RecordMemRefOp>();
     target.addIllegalOp<StaticRefOp>();
 
     QRefToQIRTypeConverter typeConverter(ctx);

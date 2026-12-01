@@ -9,7 +9,6 @@
 
 #include "qcc/Conversion/ToHiSEPQ/HiSEPQMachine.h"
 #include "qcc/Conversion/ToHiSEPQ/ToHiSEPQ.h" // IWYU pragma: keep
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
 #include "qcc/Dialect/QCF/IR/QCF.h"
 #include "qcc/Dialect/QVec/IR/QVec.h"
 #include "qcc/Dialect/Qcc/IR/Qcc.h"
@@ -403,7 +402,7 @@ struct IfOpLowering : public OpRewritePattern<qcc::qcf::IfOp> {
   }
 };
 
-/// Erases an `aux` output recording op.
+/// Erases a `qcc` output recording op.
 ///
 /// TODO: Lower them properly once HiSEP-Q specifies how a program reports its results.
 template <typename RecordOp> struct RecordOpErasure : public OpRewritePattern<RecordOp> {
@@ -458,7 +457,7 @@ protected:
     // We make the record op erasure (workaround) separately in a *greedy* driver which also eliminates dead code now.
     // This can be done now because intrinsics (in contrast to qvec ops) have memory effects.
     RewritePatternSet cleanupPatterns(ctx);
-    cleanupPatterns.add<RecordOpErasure<aux::RecordIntOp>, RecordOpErasure<aux::RecordMemRefOp>>(ctx);
+    cleanupPatterns.add<RecordOpErasure<qcc::RecordIntOp>, RecordOpErasure<qcc::RecordMemRefOp>>(ctx);
     if (failed(applyPatternsGreedily(moduleOp, std::move(cleanupPatterns)))) {
       signalPassFailure();
     }

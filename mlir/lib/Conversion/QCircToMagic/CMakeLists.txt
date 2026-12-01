@@ -6,7 +6,6 @@ add_mlir_conversion_library(
   # Dialects
   MLIRArithDialect
   MLIRFuncDialect
-  QCCAuxDialect
   QCCMagicDevice
   QCCMagicDialect
   QCCQccDialect

@@ -32,16 +32,16 @@ module attributes {qcc.device = #magic.device<name = "two-trap-2x3", time_unit_n
     %b5 = magic.sym_zxz %b4 ions [2] {z = [1.0], x = [3.141592653589793]} : !bs
     %m0, %m2 = magic.mzd %b5 : !bs -> i1, i1
     %m1 = magic.mzd %a3 : !as -> i1
-    aux.record_int %m2 : i1
-    aux.record_int %m0 : i1
-    aux.record_int %m1 {magic.garbage_result} : i1
+    qcc.record_int %m2 : i1
+    qcc.record_int %m0 : i1
+    qcc.record_int %m1 {magic.garbage_result} : i1
     return
   }
 
   func.func @unused() {
     %b0 = magic.init : !b
     %m2 = magic.mzd %b0 : !b -> i1
-    aux.record_int %m2 : i1
+    qcc.record_int %m2 : i1
     return
   }
 }
