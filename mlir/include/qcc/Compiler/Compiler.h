@@ -12,9 +12,11 @@
 #include "qcc/QuantumDevice/QuantumDeviceRegistry.h"
 #include "qcc/Target/TargetRegistry.h"
 
+#include "mlir/Pass/PassManager.h"
+
+#include "llvm/ADT/StringRef.h"
+
 #include <cstdint>
-#include <llvm/ADT/StringRef.h>
-#include <mlir/Pass/PassManager.h>
 
 namespace qcc {
 

@@ -11,6 +11,7 @@
 
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
 #include "qcc/Conversion/JaspToQC/JaspToQC.h"
+#include "qcc/Conversion/OQ3ToQRef/OQ3ToQRef.h"
 #include "qcc/Dialect/Qcc/Transforms/Passes.h"
 #include "qcc/QuantumDevice/QuantumDeviceRegistry.h"
 #include "qcc/Target/TargetRegistry.h"
@@ -20,6 +21,7 @@
 #include "mlir/Dialect/Bufferization/Transforms/Passes.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Linalg/Passes.h"
+#include "mlir/Dialect/MemRef/Transforms/Passes.h"
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Pass/PassRegistry.h"
 #include "mlir/Transforms/Passes.h"
@@ -138,6 +140,24 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
 }
 
-static void addLoweringOpenQasm(mlir::PassManager& /*pm*/) {
-  // TODO: Add the OpenQASM lowering once the OpenQASM frontend exists.
+static void addLoweringOpenQasm(mlir::PassManager& pm) {
+  // The `oq3` module goes straight to `qref`. The device and target lowerings start with `convert-qc-to-qref`, which
+  // leaves `qref` untouched, so no `qc` stage is needed in between.
+  // TODO: Only physical qubits (`$n`) lower to static qubits so far. Virtual qubits (`qubit q;`) become `qcc.alloc`,
+  // which nothing lowers to static qubits yet.
+  // TODO: Insert output recordings for the program's outputs.
+  pm.addPass(qcc::createConvertOQ3ToQRef());
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
+
+  // Classical variables are `memref.alloca`s, and an element of a register is accessed through a `memref.subview`.
+  // Fold the subviews into the loads and stores.
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::memref::createFoldMemRefAliasOpsPass());
+  // Scalar Replacement of Aggregates: Split registers into single elements.
+  pm.addPass(mlir::createSROA());
+  // Promote stack-allocated variables (e.g. `memref<i64>`) to plain register-values (e.g. `i64`).
+  pm.addPass(mlir::createMem2Reg());
+
+  pm.addPass(mlir::createSCCPPass());
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
 }
