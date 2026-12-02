@@ -132,6 +132,9 @@ def Magic_RZOp : Magic_SingleIonGateOp<"rz", [Magic_Native]> {
                        DenseI64ArrayAttr:$ions,
                        F64ArrayAttr:$angles);
 
+  // With all angles zero (wrapped into (-pi, pi]) it is a no-op.
+  let hasFolder = 1;
+
   // Merges two consecutive `rz`, drops zero angles.
   let hasCanonicalizeMethod = 1;
 
@@ -189,6 +192,12 @@ def Magic_ActiveZZOp : Magic_SameChainOp<"active_zz"> {
     }];
   let hasVerifier = 1;
 
+  // With a zero matrix (wrapped into (-pi, pi]) it is a no-op.
+  let hasFolder = 1;
+
+  // Merges two consecutive `active_zz`: the angles add up entrywise (wrapped into (-pi, pi]).
+  let hasCanonicalizeMethod = 1;
+
   let builders = [
     // `rzz(angle)` between the ions `ionA` and `ionB` (ids) of `chain`, both active; every other entry is zero.
     OpBuilder<(ins "::mlir::Value":$chain, "int64_t":$ionA, "int64_t":$ionB, "double":$angle)>
@@ -199,12 +208,9 @@ def Magic_DelayOp : Magic_SameChainOp<"delay", [Magic_Native]> {
   let summary = "lets the permanent coupling act between the active ions for a while";
   let description = [{
         Waits `ticks` times the device's time unit. During that time the ZZ coupling acts between all active ions of
-        the chain: a delay of `t` seconds applies `exp(-i t/4 Σ_{i≠j} J_ij Z_i Z_j)` over the active ions, where `J`
-        is the device's coupling matrix for the ions present in the trap (active or not), in rad/s. That is
-        `active_zz` with `angles = t * J`, restricted to the active ions.
-
-        TODO: the prefactor 1/4, the sign of the exponent and the unit of `J` are assumptions. Confirm them with the
-        hardware vendor.
+        the chain: a delay of `t` seconds applies `exp(i t/2 Σ_{i<j} J_ij Z_i Z_j) = exp(i t/4 Σ_{i≠j} J_ij Z_i Z_j)`
+        over the active ions, where `J` is the device's coupling matrix for the ions present in the trap (active or
+        not), in rad/s. That is `active_zz` with `angles = -t * J` (note the opposite sign).
 
         Example:
         ```mlir
@@ -315,7 +321,8 @@ def Magic_InterTrapZZOp : Magic_Op<"inter_trap_zz", [AllTypesMatch<["a_in", "a_o
   let summary = "rzz between two ions in different traps";
   let description = [{
         Applies `rzz(angle) = exp(-i angle/2 Z⊗Z)` between ion `ions[0]` of chain `a` and ion `ions[1]` of chain `b`,
-        which belong to different traps. It requires shuttling, so the op is a sync point in the making.
+        which belong to different traps. The ions are listed in increasing order. It requires shuttling, so the op is a
+        sync point in the making.
 
         Example:
         ```mlir
@@ -334,6 +341,12 @@ def Magic_InterTrapZZOp : Magic_Op<"inter_trap_zz", [AllTypesMatch<["a_in", "a_o
         $a_in `,` $b_in custom<IonList>($ions) attr-dict `:` type($a_in) `,` type($b_in)
     }];
   let hasVerifier = 1;
+
+  // A zero angle (wrapped into (-pi, pi]) is a no-op.
+  let hasFolder = 1;
+
+  // Merges two consecutive `inter_trap_zz` on the same ions: the angles add up (wrapped into (-pi, pi]).
+  let hasCanonicalizeMethod = 1;
 }
 
 def Magic_SwapOp : Magic_SameChainOp<"swap"> {

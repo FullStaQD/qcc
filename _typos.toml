@@ -1,0 +1,5 @@
+[default.extend-words]
+# `arith.cmpf olt`: the "ordered less than" predicate.
+olt = "olt"
+# The `hlep` dialect, not a misspelling of "help".
+hlep = "hlep"

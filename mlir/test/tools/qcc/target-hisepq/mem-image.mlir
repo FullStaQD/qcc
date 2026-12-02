@@ -1,4 +1,4 @@
-// REQUIRES: lld
+// REQUIRES: hisepq-sim
 
 // Smoke test for the full HiSEP-Q pipeline (see README next to `hisepq.ld`).
 
@@ -11,7 +11,7 @@ func.func @main() attributes { qcc.entry_point } {
     %0 = qc.static 0 : !qc.qubit
     qc.h %0 : !qc.qubit
     %m = qc.measure %0 : !qc.qubit -> i1
-    aux.record_int %m : i1
+    qcc.record_int %m : i1
     return
 }
 

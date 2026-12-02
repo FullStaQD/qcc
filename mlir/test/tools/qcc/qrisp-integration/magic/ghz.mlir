@@ -39,9 +39,9 @@ builtin.module @jasp_module {
 // CHECK-MLIR-NOT:    magic.{{zxz|active_zz|inter_trap_zz|swap}}
 // CHECK-MLIR:        %[[M0:.*]] = magic.mzd %{{.*}} : ![[T0]] -> i1
 // CHECK-MLIR-NEXT:   %[[M12:.*]]:2 = magic.mzd %{{.*}} : ![[T1]] -> i1, i1
-// CHECK-MLIR-NEXT:   aux.record_int %[[M0]] : i1
-// CHECK-MLIR-NEXT:   aux.record_int %[[M12]]#0 : i1
-// CHECK-MLIR-NEXT:   aux.record_int %[[M12]]#1 : i1
+// CHECK-MLIR-NEXT:   qcc.record_int %[[M0]] : i1
+// CHECK-MLIR-NEXT:   qcc.record_int %[[M12]]#0 : i1
+// CHECK-MLIR-NEXT:   qcc.record_int %[[M12]]#1 : i1
 // CHECK-MLIR-NEXT:   return
 
 // CHECK-TXT:      OPENQASM 3.0;
@@ -61,7 +61,13 @@ builtin.module @jasp_module {
 // CHECK-TXT-NEXT: rz({{-?[0-9.]+}}) q[0];
 // CHECK-TXT:      shuttle(0,1) q[0];
 // CHECK-TXT-NEXT: recode q[2];
+// CHECK-TXT-NEXT: rz({{-?[0-9.]+}}) q[0];
+// CHECK-TXT-NEXT: rx({{-?[0-9.]+}}) q[0];
+// CHECK-TXT-NEXT: rz({{-?[0-9.]+}}) q[0];
 // CHECK-TXT-NEXT: delay[[[T:[0-9.]+]]us] q[0],q[1],q[2];
+// CHECK-TXT-NEXT: rz({{-?[0-9.]+}}) q[0];
+// CHECK-TXT-NEXT: rx({{-?[0-9.]+}}) q[0];
+// CHECK-TXT-NEXT: rz({{-?[0-9.]+}}) q[0];
 // CHECK-TXT-NEXT: recode q[2];
 // The format has no delay without qubits, so the wait of the empty trap is a comment.
 // CHECK-TXT-NEXT: // delay[[[T]]us] <empty trap 0>

@@ -24,26 +24,25 @@ def QVec_Dialect : Dialect {
         independent gates costs one instruction. `qvec` is our abstraction to express such operations in an ISA-agnostic
         way. This parallels the upstream `vector` dialect, and in fact we use the builtin `vector` type.
 
-        The dialect has **value semantics** to ease optimization passes.
+        The dialect has **value semantics** to ease optimization passes. Qubit values are affine.
 
         The dialect does not model a global phase: gates are equal if they agree up to a global phase, and a lowering
-        into `qvec` may drop one (e.g. `qco.gphase` at the top level).
+        into `qvec` may drop one.
 
         Example:
         ```mlir
         // A Hadamard gate on all four qubits in %qs.
-        %qs_out = qvec.single h %qs : vector<4x!qco.qubit>
+        %qs_out = qvec.single h %qs : vector<4x!qcc.qubit>
         ```
     }];
 
     let name = "qvec";
     let cppNamespace = "::qcc::qvec";
 
-    // `!qco.qubit` appears in our operations' assembly.
-    let dependentDialects = ["::mlir::qco::QCODialect"];
+    let dependentDialects = ["::qcc::QccDialect"];
 
     let useDefaultTypePrinterParser = 0;      // set to 1 once we define types of our own.
-    let useDefaultAttributePrinterParser = 1; // needed by the gate-kind attributes.
+    let useDefaultAttributePrinterParser = 0; // set to 1 once we define attributes of our own.
 }
 
 #endif // INCLUDE_QCC_DIALECT_QVEC_IR_QVECDIALECT_TD_

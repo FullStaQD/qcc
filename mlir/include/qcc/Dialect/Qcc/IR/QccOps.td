@@ -34,6 +34,8 @@ def Qcc_StaticOp : Op<Qcc_Dialect, "static", [NoMemoryEffect, Qcc_NoMultiUseQubi
         The op is the only source of `!qcc.qubit` values. It sits directly in a `func.func`, and a function holds at
         most one of them.
 
+        Canonicalization drops the qubits that are unused. The other qubits keep their indices.
+
         Example:
         ```mlir
         %q0, %q1, %q3 = qcc.static [0, 1, 3] : !qcc.qubit
@@ -53,6 +55,7 @@ def Qcc_StaticOp : Op<Qcc_Dialect, "static", [NoMemoryEffect, Qcc_NoMultiUseQubi
   ];
 
   let hasVerifier = 1;
+  let hasCanonicalizeMethod = 1;
 }
 
 def Qcc_StaticRefOp : Op<Qcc_Dialect, "static_ref", [Pure]> {
@@ -185,6 +188,61 @@ def Qcc_RefStoreOp : Op<Qcc_Dialect, "ref.store"> {
                        Arg<Qcc_RefType, "the storage to write", [MemWrite]>:$ref);
 
   let assemblyFormat = "$value `,` $ref attr-dict `:` custom<RefType>(type($ref), type($value))";
+  let hasVerifier = 1;
+}
+
+//===----------------------------------------------------------------------===//
+// Output recording
+//===----------------------------------------------------------------------===//
+
+def Qcc_RecordIntOp : Op<Qcc_Dialect, "record_int"> {
+  // TODO: add memory effects
+  let summary = "records an integer as an output of the program";
+  let description = [{
+        Records `value` as the next output of the program. It lowers to the QIR runtime function
+
+        ```llvm
+        llvm.func @__quantum__rt__int_record_output(i64, !llvm.ptr)
+        ```
+
+        whose second argument, the label, is a dummy for now.
+
+        Example:
+        ```mlir
+        func.func @main() attributes {qcc.entry_point} {
+          ...
+          qcc.record_int %m7 : i1
+          return
+        }
+        ```
+    }];
+
+  let arguments = (ins AnyInteger:$value);
+
+  let assemblyFormat = "$value attr-dict `:` type($value)";
+}
+
+def Qcc_RecordMemRefOp : Op<Qcc_Dialect, "record_memref"> {
+  // TODO: add memory effects
+  let summary = "records an array of integers as an output of the program";
+  let description = [{
+        Records the elements of `value`, a flat memref of static shape, as the next output of the program. It lowers
+        to one call of the QIR runtime function `__quantum__rt__array_record_output` followed by one
+        `__quantum__rt__int_record_output` per element, whose labels are dummies for now.
+
+        Example:
+        ```mlir
+        func.func @main() attributes {qcc.entry_point} {
+          ...
+          qcc.record_memref %buffer : memref<4xi64>
+          return
+        }
+        ```
+    }];
+
+  let arguments = (ins MemRefOf<[AnyInteger]>:$value);
+
+  let assemblyFormat = "$value attr-dict `:` type($value)";
   let hasVerifier = 1;
 }
 

@@ -35,4 +35,60 @@ def QccAttachDevice : Pass<"qcc-attach-device", "mlir::ModuleOp"> {
   let dependentDialects = ["qcc::QccDialect", "qcc::magic::MagicDialect"];
 }
 
+def ConvertReturnToOutputRecording : Pass<"convert-return-to-output-recording", "mlir::ModuleOp"> {
+  let summary = "Replaces the results of the entry point function by record ops.";
+  let description = [{
+      Replaces the integer and integer-memref results of the entry point function by `qcc.record_int` and
+      `qcc.record_memref` and makes it return nothing. The entry point function must have exactly one block.
+
+      For example,
+
+      ```mlir
+      %result = some_operation() : () -> i64
+      return %result : i64
+      ```
+
+      becomes
+
+      ```mlir
+      %result = some_operation() : () -> i64
+      qcc.record_int %result : i64
+      return
+      ```
+
+      TODO: Extend the output recording to more complex types such as tuples.
+  }];
+
+  let dependentDialects = ["mlir::func::FuncDialect", "qcc::QccDialect"];
+}
+
+def QccUnpackRecordInt : Pass<"qcc-unpack-record-int"> {
+  let summary = "Splits a recorded integer that packs single bits into one record per bit.";
+  let description = [{
+      Qrisp returns one integer per quantum variable with the measured bits packed into it, bit `k` being qubit `k`.
+      This pass replaces such a `qcc.record_int` of an `arith.ori` tree whose leaves are
+      `arith.shli(arith.extui(%bit), k)` (no shift for `k = 0`), `%bit : i1`, and whose shifts are exactly
+      `0 .. n-1`, by one `qcc.record_int %bit : i1` per leaf in ascending `k`:
+
+      ```mlir
+      %0 = arith.extui %m0 : i1 to i64
+      %1 = arith.extui %m1 : i1 to i64
+      %2 = arith.shli %1, %c1_i64 : i64
+      %3 = arith.ori %0, %2 : i64
+      qcc.record_int %3 : i64
+      ```
+
+      becomes
+
+      ```mlir
+      qcc.record_int %m0 : i1
+      qcc.record_int %m1 : i1
+      ```
+
+      The arithmetic left without users is erased. Records of any other shape are left alone.
+  }];
+
+  let dependentDialects = ["mlir::arith::ArithDialect", "qcc::QccDialect"];
+}
+
 #endif // INCLUDE_QCC_DIALECT_QCC_TRANSFORMS_PASSES_TD_

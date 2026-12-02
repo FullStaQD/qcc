@@ -12,6 +12,56 @@
 
 include "mlir/Pass/PassBase.td"
 
+def MagicLayer : Pass<"magic-layer", "mlir::func::FuncOp"> {
+  let summary = "Schedules the gates into alternating SQ and ZZ layers.";
+
+  let description = [{
+      A scheduler for the gates the conversion into `magic` emits: `zxz`, `rz`, `active_zz` and `inter_trap_zz` (rejects
+      other magic ops). It runs before shuttles, swaps and recodes exist, so every ion is active and stays in the trap.
+
+      The gates are replaced by a sequence of *layers*, emitted right behind `magic.init`:
+
+      - an SQ (single-qubit) layer: one `zxz` per trap over all ions that have a rotation ready, or
+      - a ZZ layer: one `active_zz` per trap and one `inter_trap_zz` per coupling across traps,
+
+      strictly alternating, followed by at most one residual `rz` per trap (Z rotations that never met a `zxz`) and then
+      the `mzd` ops in their original order. All other ops after `magic.init` (e.g. `qcc.record_int`) come after the
+      measurements, in their original order.
+
+      The schedule is greedy and commutation-aware for the diagonal gates (`rz`, `active_zz`, `inter_trap_zz`). ZZ
+      couplings are moved to the earliest layer possible (and merged).
+
+      Example (three ions in one trap):
+
+      ```mlir
+      %c0 = magic.init : !c
+      %c1 = magic.zxz %c0 ions [0] {z1 = [0.5], x = [0.5], z2 = [0.5]} : !c
+      %c2 = magic.zxz %c1 ions [1] {z1 = [0.5], x = [0.5], z2 = [0.5]} : !c
+      %c3 = magic.active_zz %c2 {angles = dense<[[0.0, 0.25, 0.0], [0.25, 0.0, 0.25], [0.0, 0.25, 0.0]]>
+                                     : tensor<3x3xf64>} : !c
+      %c4 = magic.rz %c3 ions [0, 1, 2] {angles = [0.25, 0.25, 0.25]} : !c
+      %c5 = magic.zxz %c4 ions [1] {z1 = [0.5], x = [0.5], z2 = [0.5]} : !c
+      ```
+
+      turns into
+
+      ```mlir
+      %c0 = magic.init : !c
+      // SQ layer; the rz of ion 0 is folded back into its zxz (z2 = 0.5 + 0.25).
+      %c1 = magic.zxz %c0 ions [0, 1] {z1 = [0.5, 0.5], x = [0.5, 0.5], z2 = [0.75, 0.5]} : !c
+      // ZZ layer.
+      %c2 = magic.active_zz %c1 {angles = dense<[[0.0, 0.25, 0.0], [0.25, 0.0, 0.25], [0.0, 0.25, 0.0]]>
+                                     : tensor<3x3xf64>} : !c
+      // SQ layer; the rz of ion 1 is folded into the next zxz (z1 = 0.5 + 0.25).
+      %c3 = magic.zxz %c2 ions [1] {z1 = [0.75], x = [0.5], z2 = [0.5]} : !c
+      // Ion 2 meets no zxz, so its rz stays: a residual rz behind the layers.
+      %c4 = magic.rz %c3 ions [2] {angles = [0.25]} : !c
+      ```
+  }];
+
+  let dependentDialects = ["qcc::magic::MagicDialect"];
+}
+
 def MagicShuttleInterTrapZZ : Pass<"magic-shuttle-inter-trap-zz", "mlir::func::FuncOp"> {
   let summary = "Lowers `magic.inter_trap_zz` to shuttles and `active_zz`.";
 
@@ -55,7 +105,7 @@ def MagicCompileActiveZZTrivially : Pass<"magic-compile-active-zz-trivially", "m
       in a straightforward way:
 
       1. `recode` to ensure only the two relevant ions are active,
-      2. if `A_ij < 0`: Do an X-flip on ion `i` (`sym_zxz(z = 0, x = pi)`)
+      2. if `A_ij > 0`: Do an X-flip on ion `i` (`sym_zxz(z = 0, x = pi)`)
       3. `delay` for `t = |A_ij| / J_ij` seconds, rounded to the nearest tick of the device's time unit,
       4. Do the X-flip again if it was needed in step 2 and recode back.
 
@@ -91,11 +141,11 @@ def MagicMeasureAndRecordGarbage : Pass<"magic-measure-and-record-garbage", "mli
       This pass completes the program:
 
       - Every non-empty chain that is not measured gets a `magic.mzd`.
-      - Every measurement result that is not recorded gets an `aux.record_int` carrying the unit attribute
+      - Every measurement result that is not recorded gets an `qcc.record_int` carrying the unit attribute
         `magic.garbage_result`. These records come after all records of the program, ordered by ion id.
 
       ```mlir
-      aux.record_int %m {magic.garbage_result} : i1
+      qcc.record_int %m {magic.garbage_result} : i1
       ```
 
       Not output-preserving: the program records more bits than before. The added ones are at the end and marked, so
@@ -105,7 +155,7 @@ def MagicMeasureAndRecordGarbage : Pass<"magic-measure-and-record-garbage", "mli
       result, so that only ions the program really needs cost a garbage bit.
   }];
 
-  let dependentDialects = ["qcc::magic::MagicDialect", "qcc::aux::AuxDialect"];
+  let dependentDialects = ["qcc::magic::MagicDialect", "qcc::QccDialect"];
 }
 
 def MagicCompactIonIds : Pass<"magic-compact-ion-ids", "mlir::func::FuncOp"> {
@@ -161,7 +211,7 @@ def MagicVerify : Pass<"magic-verify", "mlir::func::FuncOp"> {
       - Only ops with the `Magic_Native` trait remain.
       - At every `shuttle` its two traps have spent the same time: their `delay` ticks since the program start add
         up to the same.
-      - Every measurement result is recorded by at most one `aux.record_int` and used nowhere else, and nothing
+      - Every measurement result is recorded by at most one `qcc.record_int` and used nowhere else, and nothing
         else is recorded.
       - The records marked `magic.garbage_result` come last: no record without the mark follows one with it.
   }];

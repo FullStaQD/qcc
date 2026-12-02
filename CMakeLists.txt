@@ -2,8 +2,23 @@ cmake_minimum_required(VERSION 3.24...4.2)
 
 project(
   qcc
+  VERSION 0.1.0
   DESCRIPTION "Quantum Compiler Collection, part of FullStaQD"
   LANGUAGES C CXX)
+
+# A SemVer pre-release suffix appended to the version: -dev for development builds (the default), e.g. -alpha.1 for
+# pre-releases, and empty for releases.
+set(QCC_VERSION_SUFFIX
+    "-dev"
+    CACHE STRING "Suffix appended to the version: -dev (development), e.g. -alpha.1 (pre-release), empty (release)")
+if(NOT QCC_VERSION_SUFFIX MATCHES "^(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$")
+  message(FATAL_ERROR "QCC_VERSION_SUFFIX must be empty or a pre-release suffix like -alpha.1, "
+                      "got '${QCC_VERSION_SUFFIX}'")
+endif()
+set(QCC_VERSION "${PROJECT_VERSION}${QCC_VERSION_SUFFIX}")
+
+# Off by default: with the commit in --version, every new commit relinks the tools. Release builds should turn it on.
+option(QCC_APPEND_VC_REV "Append the git commit to the --version output" OFF)
 
 if(NOT DEFINED CMAKE_CXX_STANDARD OR CMAKE_CXX_STANDARD LESS 20)
   set(CMAKE_CXX_STANDARD
@@ -45,6 +60,11 @@ elseif(NOT TARGET llvm_gtest)
 endif()
 
 add_subdirectory(mlir/include)
+
+# All targets below may depend on all tablegen'd files (like clang does). Must come after mlir/include: the tablegen
+# targets themselves would otherwise depend on these aggregates, which contain them.
+list(APPEND LLVM_COMMON_DEPENDS mlir-headers mlir-generic-headers)
+
 add_subdirectory(mlir/lib)
 add_subdirectory(mlir/tools)
 
@@ -54,3 +74,22 @@ endif()
 
 enable_testing()
 add_subdirectory(mlir/test)
+
+# Use `cmake --install <build> --component qcc --strip --prefix <dir>` to install qcc.
+install(
+  FILES LICENSE.txt NOTICE.txt
+  DESTINATION .
+  COMPONENT qcc)
+install(
+  FILES utils/release/archive-readme.md
+  DESTINATION .
+  RENAME README.md
+  COMPONENT qcc)
+install(
+  FILES third-party/llvm/LICENSE.TXT
+  DESTINATION third-party/llvm
+  COMPONENT qcc)
+install(
+  DIRECTORY third-party/qrisp
+  DESTINATION third-party
+  COMPONENT qcc)

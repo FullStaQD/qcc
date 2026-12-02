@@ -20,20 +20,20 @@ func.func @main() {
     qc.yield
   } : {!qc.qubit}, {!qc.qubit}
   %m2 = qc.measure %q2 : !qc.qubit -> i1
-  aux.record_int %m2 : i1
+  qcc.record_int %m2 : i1
   return
 }
 
-// CHECK-MLIR:      !chain = !magic.ion_chain<1, [0:1, 1:1]>
+// CHECK-MLIR:      !chain = !magic.ion_chain<0, [0:1, 1:1]>
 // CHECK-MLIR:      func.func @main()
 // CHECK-MLIR-NEXT:   magic.init : !chain
 // CHECK-MLIR:        %[[M:.*]]:2 = magic.mzd %{{.*}} : !chain -> i1, i1
-// CHECK-MLIR-NEXT:   aux.record_int %[[M]]#0 : i1
-// CHECK-MLIR-NEXT:   aux.record_int %[[M]]#1 {magic.garbage_result} : i1
+// CHECK-MLIR-NEXT:   qcc.record_int %[[M]]#0 : i1
+// CHECK-MLIR-NEXT:   qcc.record_int %[[M]]#1 {magic.garbage_result} : i1
 // CHECK-MLIR-NEXT:   return
 
 // CHECK-TXT:      //     capacities (3, 3),
-// CHECK-TXT-NEXT: //     occupancies (0, 2),
+// CHECK-TXT-NEXT: //     occupancies (2, 0),
 // CHECK-TXT-NEXT: //     ion-bit map [0, 1],
 // CHECK-TXT-NEXT: //     unused_qubits ().
 // CHECK-TXT-NEXT: // qcc: result_bits = 1

@@ -1,10 +1,12 @@
 add_mlir_dialect_library(
   QCCQccTransforms
   AttachDevice.cpp
-  DEPENDS
-  QCCQccTransformsIncGen
+  ConvertReturnToOutputRecording.cpp
+  UnpackRecordInt.cpp
   LINK_LIBS
   PRIVATE
+  MLIRArithDialect
+  MLIRFuncDialect
   MLIRIR
   MLIRPass
   MLIRSupport

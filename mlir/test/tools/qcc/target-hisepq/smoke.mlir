@@ -19,10 +19,10 @@ func.func @main() attributes { qcc.entry_point } {
 
     %a = arith.constant 42 : i64
 
-    aux.record_int %a : i64
-    aux.record_int %m0 : i1
-    aux.record_int %m1 : i1
-    aux.record_int %m2 : i1
+    qcc.record_int %a : i64
+    qcc.record_int %m0 : i1
+    qcc.record_int %m1 : i1
+    qcc.record_int %m2 : i1
 
     return
 }

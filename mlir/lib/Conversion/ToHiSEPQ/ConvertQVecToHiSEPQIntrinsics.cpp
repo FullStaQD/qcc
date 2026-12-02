@@ -9,12 +9,14 @@
 
 #include "qcc/Conversion/ToHiSEPQ/HiSEPQMachine.h"
 #include "qcc/Conversion/ToHiSEPQ/ToHiSEPQ.h" // IWYU pragma: keep
-#include "qcc/Dialect/Aux_/IR/Aux_.h"
+#include "qcc/Dialect/QCF/IR/QCF.h"
 #include "qcc/Dialect/QVec/IR/QVec.h"
+#include "qcc/Dialect/Qcc/IR/Qcc.h"
 
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
-#include "mlir/Dialect/QCO/IR/QCOOps.h"
+#include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/Dialect/Vector/IR/VectorOps.h"
+#include "mlir/IR/Block.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinOps.h"
@@ -25,7 +27,10 @@
 #include "mlir/Pass/Pass.h" // IWYU pragma: keep
 #include "mlir/Support/LogicalResult.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
+#include "mlir/Transforms/WalkPatternRewriteDriver.h"
 
+#include "llvm/ADT/ArrayRef.h"
+#include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringRef.h"
 
@@ -35,6 +40,8 @@
 
 using namespace mlir;
 using namespace qcc::qvec;
+using qcc::PairGateKind;
+using qcc::SingleGateKind;
 using qcc::hisepq::HiSEPQMachine;
 
 namespace {
@@ -61,15 +68,15 @@ struct Diagnostics {
 
 } // namespace
 
-/// Reads the qubit indices out of a vector by tracing every element to a `qco.static`.
+/// Reads the qubit indices out of a vector by tracing every element to its `qcc.static`.
 static std::optional<SmallVector<int64_t>> getQubitIndices(TypedValue<VectorType> qubitVector) {
   SmallVector<int64_t> indices;
   for (int64_t index = 0; index < qubitVector.getType().getNumElements(); ++index) {
-    qco::StaticOp staticOp = getStaticOpAncestor(qubitVector, index);
-    if (!staticOp) {
+    std::optional<int64_t> qubit = getStaticQubitIndex(qubitVector, index);
+    if (!qubit) {
       return std::nullopt;
     }
-    indices.push_back(static_cast<int64_t>(staticOp.getIndex()));
+    indices.push_back(*qubit);
   }
 
   return indices;
@@ -111,7 +118,7 @@ static std::optional<ResolvedQubits> resolveQubitVector(Operation* op, TypedValu
                                                         const HiSEPQMachine& machine, Diagnostics& diags) {
   auto indices = getQubitIndices(qubits);
   if (!indices) {
-    (void)diags.report(op, "expects every qubit vector element to trace back to a 'qco.static' operation");
+    (void)diags.report(op, "expects every qubit vector element to trace back to a 'qcc.static' operation");
     return std::nullopt;
   }
 
@@ -144,17 +151,19 @@ static StringRef getSingleGateIntrinsic(SingleGateKind gate) {
     return "llvm.riscv.qv.h";
   case SingleGateKind::X:
     return "llvm.riscv.qv.x";
-  case SingleGateKind::I:
   case SingleGateKind::Y:
   case SingleGateKind::Z:
   case SingleGateKind::S:
   case SingleGateKind::Sdg:
   case SingleGateKind::T:
   case SingleGateKind::Tdg:
+  case SingleGateKind::SX:
+  case SingleGateKind::SXdg:
   case SingleGateKind::RX:
   case SingleGateKind::RY:
   case SingleGateKind::RZ:
   case SingleGateKind::UZXZ:
+  case SingleGateKind::UZYZ:
     return {};
   }
   return {};
@@ -167,9 +176,13 @@ static StringRef getPairGateIntrinsic(PairGateKind gate) {
     return "llvm.riscv.qv.cx";
   case PairGateKind::CY:
   case PairGateKind::CZ:
+  case PairGateKind::SWAP:
   case PairGateKind::iSWAP:
-  case PairGateKind::RZZ:
   case PairGateKind::CP:
+  case PairGateKind::CRZ:
+  case PairGateKind::RXX:
+  case PairGateKind::RYY:
+  case PairGateKind::RZZ:
     return {};
   }
   return {};
@@ -194,6 +207,45 @@ static SmallVector<Value> buildScalarOperands(OpBuilder& builder, Location loc, 
   return operands;
 }
 
+/// Calls the QV `intrinsic` on `qubits`, for the intrinsics with one qubit vector and a tag (single-qubit gates, `mz`).
+static void createQubitsIntrinsic(OpBuilder& builder, Location loc, StringRef intrinsic, const ResolvedQubits& qubits) {
+  SmallVector<Value> args{buildQubitVector(builder, loc, qubits)};
+  llvm::append_range(args, buildScalarOperands(builder, loc, static_cast<unsigned>(qubits.indices.size()),
+                                               /*withTag=*/true));
+  LLVM::CallIntrinsicOp::create(builder, loc, builder.getStringAttr(intrinsic), args);
+}
+
+/// Measures `qubits` in the Z basis and returns one `i1` outcome per qubit.
+///
+/// The outcomes are read from CSR `qv.mres` right after each `qv.mz`, because the next measurement overwrites them. Bit
+/// `k` is the outcome of element `k`. `qv.mres` holds only 32 outcomes, so larger measurements are split into chunks.
+static SmallVector<Value> createMeasurement(OpBuilder& builder, Location loc, const ResolvedQubits& qubits,
+                                            const HiSEPQMachine& machine) {
+  auto i32Type = builder.getI32Type();
+  SmallVector<Value> outcomes;
+  ArrayRef<int64_t> remaining = qubits.indices;
+  while (!remaining.empty()) {
+    ArrayRef<int64_t> chunk = remaining.take_front(HiSEPQMachine::maxMeasuredQubits());
+    remaining = remaining.drop_front(chunk.size());
+    auto numQubits = static_cast<unsigned>(chunk.size());
+    // A chunk is never larger than `qubits`, so it fits into a vector too.
+    const ResolvedQubits chunkQubits{.indices = llvm::to_vector(chunk),
+                                     .qvType = *machine.qubitVectorType(builder.getContext(), numQubits)};
+    createQubitsIntrinsic(builder, loc, "llvm.riscv.qv.mz", chunkQubits);
+
+    Value result =
+        LLVM::CallIntrinsicOp::create(builder, loc, i32Type, builder.getStringAttr("llvm.riscv.qv.mres"), ValueRange{})
+            .getResult(0);
+    for (unsigned element = 0; element < numQubits; ++element) {
+      Value shift =
+          LLVM::ConstantOp::create(builder, loc, i32Type, builder.getI32IntegerAttr(static_cast<int32_t>(element)));
+      Value shifted = LLVM::LShrOp::create(builder, loc, result, shift);
+      outcomes.push_back(LLVM::TruncOp::create(builder, loc, builder.getI1Type(), shifted));
+    }
+  }
+  return outcomes;
+}
+
 namespace {
 
 /// Rewrites `qvec.single` into `llvm.call_intrinsic "llvm.riscv.qv.{h,x,...}"`.
@@ -212,11 +264,7 @@ struct SingleOpLowering : public OpRewritePattern<SingleOp> {
       return failure();
     }
 
-    SmallVector<Value> args{buildQubitVector(rewriter, op.getLoc(), *qubits)};
-    llvm::append_range(args, buildScalarOperands(rewriter, op.getLoc(), static_cast<unsigned>(qubits->indices.size()),
-                                                 /*withTag=*/true));
-
-    LLVM::CallIntrinsicOp::create(rewriter, op.getLoc(), rewriter.getStringAttr(intrinsic), args);
+    createQubitsIntrinsic(rewriter, op.getLoc(), intrinsic, *qubits);
 
     // The instruction acts in place, so what comes out is what went in.
     rewriter.replaceOp(op, ValueRange{op.getQubitsIn()});
@@ -263,28 +311,23 @@ struct PairOpLowering : public OpRewritePattern<PairOp> {
   HiSEPQMachine machine;
 };
 
-/// Rewrites `qvec.mz` into `llvm.call_intrinsic "llvm.riscv.qv.mz"` plus a poison result.
-///
-/// TODO: The QISA specifies no way to read a measurement back, so the classical bits are lost
-/// here. Replace the poison with a real read once `IntrinsicsRISCVXQV.td` gains an intrinsic for
-/// it. Until then a program that branches on a measurement silently gets garbage.
-struct MZOpLowering : public OpRewritePattern<MZOp> {
-  MZOpLowering(MLIRContext* ctx, Diagnostics* diags, HiSEPQMachine machine)
+/// Rewrites `qvec.measure z` into `llvm.riscv.qv.mz` and reads the outcomes back from `qv.mres`.
+struct MeasureOpLowering : public OpRewritePattern<MeasureOp> {
+  MeasureOpLowering(MLIRContext* ctx, Diagnostics* diags, HiSEPQMachine machine)
       : OpRewritePattern(ctx), diags(diags), machine(machine) {}
 
-  LogicalResult matchAndRewrite(MZOp op, PatternRewriter& rewriter) const override {
+  LogicalResult matchAndRewrite(MeasureOp op, PatternRewriter& rewriter) const override {
+    if (op.getBasis() != qcc::Basis::Z) {
+      return diags->report(op, "basis '" + stringifyBasis(op.getBasis()) + "' has no HiSEP-Q intrinsic");
+    }
+
     auto qubits = resolveQubitVector(op, op.getQubitsIn(), machine, *diags);
     if (!qubits) {
       return failure();
     }
 
-    SmallVector<Value> args{buildQubitVector(rewriter, op.getLoc(), *qubits)};
-    llvm::append_range(args, buildScalarOperands(rewriter, op.getLoc(), static_cast<unsigned>(qubits->indices.size()),
-                                                 /*withTag=*/true));
-
-    LLVM::CallIntrinsicOp::create(rewriter, op.getLoc(), rewriter.getStringAttr("llvm.riscv.qv.mz"), args);
-
-    Value bits = LLVM::PoisonOp::create(rewriter, op.getLoc(), op.getBits().getType()); // Workaround
+    SmallVector<Value> outcomes = createMeasurement(rewriter, op.getLoc(), *qubits, machine);
+    Value bits = vector::FromElementsOp::create(rewriter, op.getLoc(), op.getBits().getType(), outcomes);
     rewriter.replaceOp(op, ValueRange{op.getQubitsIn(), bits});
     return success();
   }
@@ -293,7 +336,73 @@ struct MZOpLowering : public OpRewritePattern<MZOp> {
   HiSEPQMachine machine;
 };
 
-/// Erases an `aux` output recording op.
+/// Rewrites `qvec.reset z` into a measurement followed by an `llvm.riscv.qv.x` on each qubit measured in |1⟩, since
+/// HiSEP-Q has no reset instruction.
+struct ResetOpLowering : public OpRewritePattern<ResetOp> {
+  ResetOpLowering(MLIRContext* ctx, Diagnostics* diags, HiSEPQMachine machine)
+      : OpRewritePattern(ctx), diags(diags), machine(machine) {}
+
+  LogicalResult matchAndRewrite(ResetOp op, PatternRewriter& rewriter) const override {
+    if (op.getBasis() != qcc::Basis::Z) {
+      return diags->report(op, "basis '" + stringifyBasis(op.getBasis()) + "' has no HiSEP-Q lowering");
+    }
+
+    auto qubits = resolveQubitVector(op, op.getQubitsIn(), machine, *diags);
+    if (!qubits) {
+      return failure();
+    }
+
+    Location loc = op.getLoc();
+    SmallVector<Value> outcomes = createMeasurement(rewriter, loc, *qubits, machine);
+
+    // Flip each qubit that measured 1.
+    const VectorType singleType = *machine.qubitVectorType(rewriter.getContext(), 1);
+    for (auto [outcome, index] : llvm::zip_equal(outcomes, qubits->indices)) {
+      scf::IfOp::create(rewriter, loc, outcome, [&](OpBuilder& builder, Location thenLoc) {
+        createQubitsIntrinsic(builder, thenLoc, "llvm.riscv.qv.x",
+                              ResolvedQubits{.indices = {index}, .qvType = singleType});
+        scf::YieldOp::create(builder, thenLoc);
+      });
+    }
+
+    // The instructions act in place, so what comes out is what went in.
+    rewriter.replaceOp(op, ValueRange{op.getQubitsIn()});
+    return success();
+  }
+
+  Diagnostics* diags;
+  HiSEPQMachine machine;
+};
+
+/// Rewrites `qcf.if` into an `scf.if`.
+///
+/// The qubits which were bound by `qcf.if` now get captured in `scf.if`.
+struct IfOpLowering : public OpRewritePattern<qcc::qcf::IfOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(qcc::qcf::IfOp op, PatternRewriter& rewriter) const override {
+    ValueRange qubits = op.getQubitsIn();
+    auto ifOp = scf::IfOp::create(rewriter, op.getLoc(), op.getClassicalResults().getTypes(), op.getCondition(),
+                                  /*addThenBlock=*/false, /*addElseBlock=*/false);
+    for (auto [from, to] : llvm::zip_equal(op->getRegions(), ifOp->getRegions())) {
+      if (from.empty()) {
+        continue; // An omitted else region, which implies no classical results.
+      }
+      Block* block = rewriter.createBlock(&to);
+      rewriter.mergeBlocks(&from.front(), block, qubits);
+      Operation* yield = block->getTerminator();
+      rewriter.setInsertionPoint(yield);
+      rewriter.replaceOpWithNewOp<scf::YieldOp>(yield, yield->getOperands().drop_front(qubits.size()));
+    }
+
+    SmallVector<Value> replacements = llvm::to_vector(qubits);
+    llvm::append_range(replacements, ifOp.getResults());
+    rewriter.replaceOp(op, replacements);
+    return success();
+  }
+};
+
+/// Erases a `qcc` output recording op.
 ///
 /// TODO: Lower them properly once HiSEP-Q specifies how a program reports its results.
 template <typename RecordOp> struct RecordOpErasure : public OpRewritePattern<RecordOp> {
@@ -337,11 +446,19 @@ protected:
     const HiSEPQMachine machine(minVLen, numQubitControlLines);
 
     Diagnostics diags;
-    RewritePatternSet patterns(ctx);
-    patterns.add<SingleOpLowering, PairOpLowering, MZOpLowering>(ctx, &diags, machine);
-    patterns.add<RecordOpErasure<aux::RecordIntOp>, RecordOpErasure<aux::RecordMemRefOp>>(ctx);
+    RewritePatternSet loweringPatterns(ctx);
+    loweringPatterns.add<SingleOpLowering, PairOpLowering, MeasureOpLowering, ResetOpLowering>(ctx, &diags, machine);
+    loweringPatterns.add<IfOpLowering>(ctx);
+    walkAndApplyPatterns(moduleOp, std::move(loweringPatterns));
+    if (diags.hadError) {
+      return signalPassFailure();
+    }
 
-    if (failed(applyPatternsGreedily(moduleOp, std::move(patterns))) || diags.hadError) {
+    // We make the record op erasure (workaround) separately in a *greedy* driver which also eliminates dead code now.
+    // This can be done now because intrinsics (in contrast to qvec ops) have memory effects.
+    RewritePatternSet cleanupPatterns(ctx);
+    cleanupPatterns.add<RecordOpErasure<qcc::RecordIntOp>, RecordOpErasure<qcc::RecordMemRefOp>>(ctx);
+    if (failed(applyPatternsGreedily(moduleOp, std::move(cleanupPatterns)))) {
       signalPassFailure();
     }
   }

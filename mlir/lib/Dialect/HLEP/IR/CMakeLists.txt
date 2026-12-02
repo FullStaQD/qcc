@@ -1,23 +1,16 @@
 add_mlir_dialect_library(
   QCCHLEPDialect
   HLEPDialect.cpp
-  LinearityChecker.cpp
   LinearityAwareOpInterfaceImpl.cpp
-  DEPENDS
-  QCCHLEPDialectIncGen
-  QCCHLEPTypesIncGen
-  QCCHLEPAttrsIncGen
-  QCCHLEPInterfacesIncGen
-  QCCHLEPOpsIncGen
+  LinearityChecker.cpp
   LINK_LIBS
   PRIVATE
   MLIRIR
   MLIRSupport
-  MLIRInferTypeOpInterface
   MLIRSideEffectInterfaces
-  MLIRFunctionInterfaces
   MLIRControlFlowInterfaces
-  PUBLIC
+  MLIRFunctionInterfaces
+  MLIRInferTypeOpInterface
   MLIRArithDialect
   MLIRFuncDialect
   MLIRSCFDialect

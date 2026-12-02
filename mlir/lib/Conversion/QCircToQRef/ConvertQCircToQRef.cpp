@@ -44,9 +44,6 @@ static bool holds(Operation* op, function_ref<bool(Type)> predicate) {
   return llvm::any_of(op->getOperandTypes(), predicate) || llvm::any_of(op->getResultTypes(), predicate);
 }
 
-/// Whether `type` is `!qcc.qubit_ref` or a shaped type of them.
-static bool isQubitRefOrArray(Type type) { return isa<QubitRefType>(getElementTypeOrSelf(type)); }
-
 namespace {
 
 /// Converts `!qcc.qubit` into `!qcc.qubit_ref`.
@@ -185,7 +182,8 @@ protected:
       // only ops from a whitelist allowed
       if (!isa<StaticOp>(op) && !isa_and_present<qcirc::QCircDialect, qcf::QCFDialect>(op->getDialect()) &&
           holds(op, isQubitOrQubitVector)) {
-        op->emitOpError() << "is not supported by " << getArgument() << " on qubits";
+        op->emitOpError() << "uses qubits, but " << getArgument()
+                          << " expects only 'qcc.static', 'qcirc' and 'qcf' ops to use qubits";
         return WalkResult::interrupt();
       }
       // mixing qubit values and qubit references is ill-defined

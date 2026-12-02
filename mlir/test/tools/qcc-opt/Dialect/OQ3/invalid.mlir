@@ -265,7 +265,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
     %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
     %bit = qcc.ref.load %c : !qcc.ref<!oq3.bit>
-    // expected-error @below {{'oq3.qubit_decl' op designator must be an unsized integer, got '!oq3.bit'}}
+    // expected-error @below {{'oq3.qubit_decl' op designator must be a native integer, got '!oq3.bit'}}
     %q = oq3.qubit_decl "q" [%bit : !oq3.bit] : !oq3.qreg<1>
     return
   }
@@ -275,7 +275,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
-    // expected-error @below {{'oq3.declare' op declares a variable of type '!oq3.int', but only 'bit' and 'bit[n]' variables are supported yet}}
+    // expected-error @below {{'oq3.declare' op declares a variable of type '!oq3.int', but only 'bit' and 'bit[n]' variables are supported}}
     %i = oq3.declare "i" : !qcc.ref<!oq3.int>
     return
   }
@@ -418,6 +418,21 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 // -----
 
+// expected-error @below {{expected the text of a floating-point literal, got '1.2.3'}}
+%x = oq3.constant #oq3.float<"1.2.3"> : !oq3.float
+
+// -----
+
+// expected-error @below {{expected the text of a floating-point literal, got 'e5'}}
+%x = oq3.constant #oq3.float<"e5"> : !oq3.float
+
+// -----
+
+// expected-error @below {{expected the text of a floating-point literal, got '1-2'}}
+%x = oq3.constant #oq3.float<"1-2"> : !oq3.float
+
+// -----
+
 // expected-error @below {{a floating-point literal has type '!oq3.float', got '!oq3.int'}}
 %x = oq3.constant #oq3.float<"1.0"> : !oq3.int
 
@@ -438,7 +453,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %two = oq3.constant #oq3.int<2> : !oq3.int
     %q = oq3.qubit_decl "q" [%two : !oq3.int] : !oq3.qreg<2>
     %zero = oq3.constant #oq3.float<"0.0"> : !oq3.float
-    // expected-error @below {{'oq3.qubit_index' op index must be an unsized integer, got '!oq3.float'}}
+    // expected-error @below {{'oq3.qubit_index' op index must be a native integer, got '!oq3.float'}}
     %q0 = oq3.qubit_index %q[%zero] : !oq3.qreg<2>, !oq3.float
     return
   }
@@ -516,3 +531,22 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 // expected-error @below {{size must be non-negative, got -1}}
 func.func private @f() -> !oq3.qreg<-1>
+
+//===----------------------------------------------------------------------===//
+// Data layout of the native types
+//===----------------------------------------------------------------------===//
+
+// -----
+
+// expected-error @below {{the data layout entry for '!oq3.int' must be a positive integer}}
+module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.int = 0>} {}
+
+// -----
+
+// expected-error @below {{the data layout entry for '!oq3.int' must be a positive integer}}
+module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.int = "wide">} {}
+
+// -----
+
+// expected-error @below {{the data layout entry for '!oq3.float' must be 16, 32, 64 or 128}}
+module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.float = 48>} {}
