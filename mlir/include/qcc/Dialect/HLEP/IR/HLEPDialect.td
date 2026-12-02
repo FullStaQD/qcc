@@ -44,6 +44,52 @@ def HLEPDialect : Dialect {
         linearization, the dialect provides exponentiation of Pauli
         polynomials, an `add_phase` primitive, and a calculus of base changes
         (relevant for the Hadamard gate).
+
+        Examples (each in a function marked `attributes { hlep.halo }`):
+
+        Preparing a qubit in `|0>`: linearizing a classical constant.
+        ```
+        %q = hlep.lin () -> (!hlep.lin<i1>) {
+            %zero = arith.constant false
+            hlep.output (%zero : i1)
+        }
+        ```
+
+        X gate: the partial linearization of classical negation.
+        ```
+        %out = hlep.lin (%b : i1 from %q : !hlep.lin<i1>) -> (!hlep.lin<i1>) {
+            %true = arith.constant true
+            %not_b = arith.xori %b, %true : i1
+            hlep.output (%not_b : i1)
+        }
+        ```
+
+        Hadamard gate: map `|0>`/`|1>` to the X-basis states `|+>`/`|->`,
+        then reinterpret the result in the Z basis.
+        ```
+        %q_x = hlep.lin (%b : i1 from %q : !hlep.lin<i1>)
+                -> (!hlep.lin<!hlep.x<1>>) {
+            %plus = hlep.constant "+" : !hlep.x<1>
+            %minus = hlep.constant "-" : !hlep.x<1>
+            %s = arith.select %b, %minus, %plus : !hlep.x<1>
+            hlep.output (%s : !hlep.x<1>)
+        }
+        %out = hlep.base_change %q_x : !hlep.lin<!hlep.x<1>> -> !hlep.lin<i1>
+        ```
+
+        Rotation about X by `%theta`: exponentiating a Pauli polynomial.
+        ```
+        %out = hlep.exp %theta hamiltonian<1, X[0]> %q :
+            (f64, !hlep.lin<i1>) -> !hlep.lin<i1>
+        ```
+
+        Measurement in the Z basis: the delinearized bit leaves the body as
+        a classical (`carrying`) result, and the qubit is consumed.
+        ```
+        %m = hlep.lin (%b : i1 from %q : !hlep.lin<i1>) -> (i1) {
+            hlep.output () carrying (%b : i1)
+        }
+        ```
     }];
 
     let name = "hlep";
