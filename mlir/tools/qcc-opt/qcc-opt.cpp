@@ -9,7 +9,6 @@
 
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
 #include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
-#include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
 #include "qcc/Conversion/OQ3ToQRef/OQ3ToQRef.h"
 #include "qcc/Conversion/QCircToMagic/QCircToMagic.h"
 #include "qcc/Conversion/QCircToQRef/QCircToQRef.h"

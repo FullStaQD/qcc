@@ -80,9 +80,8 @@ void qcc::registerAllDialects(mlir::DialectRegistry& registry) {
                   mlir::tensor::TensorDialect, mlir::ub::UBDialect, mlir::vector::VectorDialect>();
 
   // Our dialects:
-  registry
-      .insert<jasp::JaspDialect, qcc::magic::MagicDialect, qcc::oq3::OQ3Dialect, qcc::QccDialect,
-              qcc::qcf::QCFDialect, qcc::qcirc::QCircDialect, qcc::qref::QRefDialect, qcc::qvec::QVecDialect>();
+  registry.insert<jasp::JaspDialect, qcc::magic::MagicDialect, qcc::oq3::OQ3Dialect, qcc::QccDialect,
+                  qcc::qcf::QCFDialect, qcc::qcirc::QCircDialect, qcc::qref::QRefDialect, qcc::qvec::QVecDialect>();
 
   // The external models `mlir::registerAllDialects` registers for the upstream dialects above, except the sharding and
   // transform ones (their dialects are not registered). E.g. OneShotBufferize needs the bufferizable op interfaces.
