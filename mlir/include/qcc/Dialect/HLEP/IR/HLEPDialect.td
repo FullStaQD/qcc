@@ -18,7 +18,7 @@ include "mlir/IR/AttrTypeBase.td"
 //===----------------------------------------------------------------------===//
 
 def HLEPDialect : Dialect {
-    let summary = "High-level entry point dialect.";
+    let summary = "Quantum part of value-semantic hybrid IR, with tools to linearize classical operations.";
     let description = [{
         Hybrid quantum-classical IR meant to serve as an
         entry point to the compilation pipeline.
