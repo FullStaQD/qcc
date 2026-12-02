@@ -104,4 +104,45 @@ def HamiltonianAttr : HLEPAttr<"Hamiltonian", "hamiltonian"> {
     let genVerifyDecl = 1;
 }
 
+def BasisStateAttr : HLEPAttr<"BasisState", "basis_state", [TypedAttrInterface]> {
+    let summary = "A classical literal of X- or Y-basis type.";
+    let description = [{
+        The value of an `!hlep.x<n>` or `!hlep.y<n>` literal.
+        It is written as a string of `n` basis symbols
+        (`+`/`-` for X, `>`/`<` for Y), but stored as an `n`-bit `APInt`:
+        bit `i` holds the symbol at position `i` of the string (counting from
+        the left, so that bit `i` refers to qubit `i`), with `+`/`>` as 0 and
+        `-`/`<` as 1.
+
+        Example:
+        ```mlir
+        #hlep.basis_state<"++-"> : !hlep.x<3>  // bits 0b100
+        #hlep.basis_state<"><>"> : !hlep.y<3>  // bits 0b010
+        ```
+
+        The verifier checks that the type is `!hlep.x<n>` or `!hlep.y<n>` and
+        that the value has `n` bits.
+    }];
+
+    let parameters = (ins
+        APIntParameter<"bit `i` is 1 iff symbol `i` is `-`/`<`">:$value,
+        AttributeSelfTypeParameter<"">:$type
+    );
+
+    let extraClassDeclaration = [{
+        /// Parses a string of basis symbols for `type` (`!hlep.x<n>` or
+        /// `!hlep.y<n>`) into an attribute, reporting malformed input through
+        /// `emitError`.
+        static BasisStateAttr parseSymbols(
+            ::llvm::function_ref<::mlir::InFlightDiagnostic()> emitError,
+            ::llvm::StringRef symbols, ::mlir::Type type);
+
+        /// Returns the value as a string of basis symbols, bit 0 first.
+        [[nodiscard]] std::string getSymbols() const;
+    }];
+
+    let hasCustomAssemblyFormat = 1;
+    let genVerifyDecl = 1;
+}
+
 #endif // INCLUDE_QCC_DIALECT_HLEP_IR_HLEPATTRS_TD_

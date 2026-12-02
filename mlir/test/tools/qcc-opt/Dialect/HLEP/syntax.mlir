@@ -37,6 +37,13 @@ func.func @constant_y() -> !hlep.y<3> {
 // CHECK-LABEL: func.func @constant_y
 // CHECK: hlep.constant "><>"
 
+func.func @constant_generic() -> !hlep.x<2> {
+    %0 = "hlep.constant"() <{value = #hlep.basis_state<"-+"> : !hlep.x<2>}> : () -> !hlep.x<2>
+    return %0 : !hlep.x<2>
+}
+// CHECK-LABEL: func.func @constant_generic
+// CHECK: hlep.constant "-+" : !hlep.x<2>
+
 func.func @exp(%theta: f64, %q: !hlep.lin<i1>) -> !hlep.lin<i1> attributes { hlep.halo = #hlep.halo } {
     %0 = hlep.exp %theta hamiltonian<1, Z[0]> %q : (f64, !hlep.lin<i1>) -> !hlep.lin<i1>
     return %0 : !hlep.lin<i1>

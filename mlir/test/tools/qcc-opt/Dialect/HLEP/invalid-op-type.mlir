@@ -37,7 +37,7 @@ func.func private @base_change_mismatched_n(%t: !hlep.lin<i1>) -> !hlep.lin<!hle
 // -----
 
 func.func private @constant_x_wrong_length() -> !hlep.x<3> {
-    // expected-error @below {{expected a length-3 string for result type '!hlep.x<3>', got length 2}}
+    // expected-error @below {{expected a length-3 string for type '!hlep.x<3>', got length 2}}
     %0 = hlep.constant "++" : !hlep.x<3>
     return %0 : !hlep.x<3>
 }
@@ -45,7 +45,7 @@ func.func private @constant_x_wrong_length() -> !hlep.x<3> {
 // -----
 
 func.func private @constant_x_bad_symbol() -> !hlep.x<3> {
-    // expected-error @below {{expected only '+'/'-' symbols for result type '!hlep.x<3>', got 'a'}}
+    // expected-error @below {{expected only '+'/'-' symbols for type '!hlep.x<3>', got 'a'}}
     %0 = hlep.constant "+-a" : !hlep.x<3>
     return %0 : !hlep.x<3>
 }
@@ -53,7 +53,7 @@ func.func private @constant_x_bad_symbol() -> !hlep.x<3> {
 // -----
 
 func.func private @constant_y_wrong_length() -> !hlep.y<3> {
-    // expected-error @below {{expected a length-3 string for result type '!hlep.y<3>', got length 1}}
+    // expected-error @below {{expected a length-3 string for type '!hlep.y<3>', got length 1}}
     %0 = hlep.constant ">" : !hlep.y<3>
     return %0 : !hlep.y<3>
 }
@@ -61,7 +61,7 @@ func.func private @constant_y_wrong_length() -> !hlep.y<3> {
 // -----
 
 func.func private @constant_y_bad_symbol() -> !hlep.y<2> {
-    // expected-error @below {{expected only '>'/'<' symbols for result type '!hlep.y<2>', got '-'}}
+    // expected-error @below {{expected only '>'/'<' symbols for type '!hlep.y<2>', got '-'}}
     %0 = hlep.constant "->" : !hlep.y<2>
     return %0 : !hlep.y<2>
 }
@@ -69,9 +69,33 @@ func.func private @constant_y_bad_symbol() -> !hlep.y<2> {
 // -----
 
 func.func private @constant_linear_result_type() -> !hlep.lin<!hlep.x<2>> {
-    // expected-error @below {{result #0 must be Classical type for length-n strings over the X-basis symbols {+, -}. or Classical type for length-n strings over the Y-basis symbols {>, <}., but got '!hlep.lin<!hlep.x<2>>'}}
+    // expected-error @below {{expected type '!hlep.x<n>' or '!hlep.y<n>', got '!hlep.lin<!hlep.x<2>>'}}
     %0 = hlep.constant "++" : !hlep.lin<!hlep.x<2>>
     return %0 : !hlep.lin<!hlep.x<2>>
+}
+
+// -----
+
+func.func private @constant_value_type_mismatch() -> !hlep.y<2> {
+    // expected-error @below {{failed to verify that all of {value, result} have same type}}
+    %0 = "hlep.constant"() <{value = #hlep.basis_state<"++"> : !hlep.x<2>}> : () -> !hlep.y<2>
+    return %0 : !hlep.y<2>
+}
+
+// -----
+
+func.func private @basis_state_wrong_symbol() -> !hlep.y<2> {
+    // expected-error @below {{expected only '>'/'<' symbols for type '!hlep.y<2>', got '+'}}
+    %0 = "hlep.constant"() <{value = #hlep.basis_state<"+<"> : !hlep.y<2>}> : () -> !hlep.y<2>
+    return %0 : !hlep.y<2>
+}
+
+// -----
+
+func.func private @basis_state_untyped() -> !hlep.x<1> {
+    // expected-error @below {{expected the type of the basis state}}
+    %0 = "hlep.constant"() <{value = #hlep.basis_state<"+">}> : () -> !hlep.x<1>
+    return %0 : !hlep.x<1>
 }
 
 // -----

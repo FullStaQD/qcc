@@ -215,6 +215,106 @@ LogicalResult HamiltonianAttr::verify(function_ref<InFlightDiagnostic()> emitErr
   return success();
 }
 
+namespace {
+
+/// The basis symbols that bits 0 and 1 stand for in an `!hlep.x<n>` or
+/// `!hlep.y<n>` literal, and its length `n`.
+struct BasisSymbols {
+  char zero;
+  char one;
+  int64_t size;
+};
+
+} // namespace
+
+/// Returns the basis symbols of `type`, or `std::nullopt` if it is neither an
+/// `!hlep.x<n>` nor an `!hlep.y<n>`.
+static std::optional<BasisSymbols> getBasisSymbols(Type type) {
+  if (auto xType = dyn_cast<XType>(type)) {
+    return BasisSymbols{.zero = '+', .one = '-', .size = xType.getSize()};
+  }
+  if (auto yType = dyn_cast<YType>(type)) {
+    return BasisSymbols{.zero = '>', .one = '<', .size = yType.getSize()};
+  }
+  return std::nullopt;
+}
+
+BasisStateAttr BasisStateAttr::parseSymbols(function_ref<InFlightDiagnostic()> emitError, StringRef symbols,
+                                            Type type) {
+  std::optional<BasisSymbols> basis = getBasisSymbols(type);
+  if (!basis) {
+    emitError() << "expected type '!hlep.x<n>' or '!hlep.y<n>', got " << type;
+    return {};
+  }
+  if (std::cmp_not_equal(symbols.size(), basis->size)) {
+    emitError() << "expected a length-" << basis->size << " string for type " << type << ", got length "
+                << symbols.size();
+    return {};
+  }
+
+  APInt value(static_cast<unsigned>(symbols.size()), 0);
+  for (auto [i, symbol] : llvm::enumerate(symbols)) {
+    if (symbol == basis->one) {
+      value.setBit(static_cast<unsigned>(i));
+    } else if (symbol != basis->zero) {
+      emitError() << "expected only '" << basis->zero << "'/'" << basis->one << "' symbols for type " << type
+                  << ", got '" << symbol << "'";
+      return {};
+    }
+  }
+  return getChecked(emitError, type.getContext(), value, type);
+}
+
+std::string BasisStateAttr::getSymbols() const {
+  // The verifier guarantees an `!hlep.x<n>` or `!hlep.y<n>` type.
+  BasisSymbols basis = *getBasisSymbols(getType());
+  const APInt& value = getValue();
+  std::string symbols;
+  symbols.reserve(value.getBitWidth());
+  for (unsigned i = 0, e = value.getBitWidth(); i < e; ++i) {
+    symbols.push_back(value[i] ? basis.one : basis.zero);
+  }
+  return symbols;
+}
+
+// Parses `<"symbols">`; the type (`: !hlep.x<n>` or `: !hlep.y<n>`) is parsed
+// by the caller and determines which symbols are valid.
+Attribute BasisStateAttr::parse(AsmParser& parser, Type type) {
+  if (parser.parseLess()) {
+    return {};
+  }
+  SMLoc loc = parser.getCurrentLocation();
+  std::string symbols;
+  if (parser.parseString(&symbols) || parser.parseGreater()) {
+    return {};
+  }
+  if (!type) {
+    parser.emitError(loc) << "expected the type of the basis state, as in '#hlep.basis_state<\"+-\"> : !hlep.x<2>'";
+    return {};
+  }
+  return parseSymbols([&] { return parser.emitError(loc); }, symbols, type);
+}
+
+void BasisStateAttr::print(AsmPrinter& printer) const {
+  printer << "<";
+  printer.printString(getSymbols());
+  printer << ">";
+}
+
+// The signature is generated, so the parameter cannot be taken by reference.
+// NOLINTNEXTLINE(performance-unnecessary-value-param)
+LogicalResult BasisStateAttr::verify(function_ref<InFlightDiagnostic()> emitError, APInt value, Type type) {
+  std::optional<BasisSymbols> basis = getBasisSymbols(type);
+  if (!basis) {
+    return emitError() << "expected type '!hlep.x<n>' or '!hlep.y<n>', got " << type;
+  }
+  if (std::cmp_not_equal(value.getBitWidth(), basis->size)) {
+    return emitError() << "expected a " << basis->size << "-bit value for type " << type << ", got "
+                       << value.getBitWidth() << " bits";
+  }
+  return success();
+}
+
 LogicalResult qcc::hlep::verifyInHaloedFunction(Operation* op) {
   std::string haloAttrName = (HLEPDialect::getDialectNamespace() + "." + HaloAttr::getMnemonic()).str();
 
@@ -327,35 +427,29 @@ void OutputOp::print(OpAsmPrinter& p) {
 
 OpFoldResult ConstantOp::fold(FoldAdaptor /*adaptor*/) { return getValueAttr(); }
 
-LogicalResult ConstantOp::verify() {
-  Type resultType = getResult().getType();
-  StringRef value = getValue();
-
-  if (auto xType = dyn_cast<XType>(resultType)) {
-    if (static_cast<int64_t>(value.size()) != xType.getSize()) {
-      return emitOpError("expected a length-")
-             << xType.getSize() << " string for result type " << resultType << ", got length " << value.size();
-    }
-    for (char c : value) {
-      if (c != '+' && c != '-') {
-        return emitOpError("expected only '+'/'-' symbols for result type ") << resultType << ", got '" << c << "'";
-      }
-    }
-    return success();
+// Parses `"symbols" attr-dict `:` type`, building the `BasisStateAttr` from
+// the symbols once the type is known.
+ParseResult ConstantOp::parse(OpAsmParser& parser, OperationState& result) {
+  SMLoc symbolsLoc = parser.getCurrentLocation();
+  std::string symbols;
+  Type type;
+  if (parser.parseString(&symbols) || parser.parseOptionalAttrDict(result.attributes) || parser.parseColonType(type)) {
+    return failure();
   }
-
-  // From ODS we already know that the result type is either `XType` or `YType`, so the cast is safe.
-  auto yType = cast<YType>(resultType);
-  if (static_cast<int64_t>(value.size()) != yType.getSize()) {
-    return emitOpError("expected a length-")
-           << yType.getSize() << " string for result type " << resultType << ", got length " << value.size();
+  auto value = BasisStateAttr::parseSymbols([&] { return parser.emitError(symbolsLoc); }, symbols, type);
+  if (value == nullptr) {
+    return failure();
   }
-  for (char c : value) {
-    if (c != '>' && c != '<') {
-      return emitOpError("expected only '>'/'<' symbols for result type ") << resultType << ", got '" << c << "'";
-    }
-  }
+  result.addAttribute(getValueAttrName(result.name), value);
+  result.addTypes(type);
   return success();
+}
+
+void ConstantOp::print(OpAsmPrinter& p) {
+  p << " ";
+  p.printString(getValue().getSymbols());
+  p.printOptionalAttrDict((*this)->getAttrs(), {getValueAttrName()});
+  p << " : " << getType();
 }
 
 LogicalResult ExpOp::verify() {
@@ -574,11 +668,11 @@ void LinOp::getEffects(SmallVectorImpl<SideEffects::EffectInstance<MemoryEffects
 }
 
 Operation* HLEPDialect::materializeConstant(OpBuilder& builder, Attribute value, Type type, Location loc) {
-  auto stringValue = dyn_cast<StringAttr>(value);
-  if (!stringValue || !isa<XType, YType>(type)) {
+  auto basisState = dyn_cast<BasisStateAttr>(value);
+  if (basisState == nullptr || basisState.getType() != type) {
     return nullptr;
   }
-  return ConstantOp::create(builder, loc, type, stringValue);
+  return ConstantOp::create(builder, loc, type, basisState);
 }
 
 /// Verifier for function-like operations latched on via `hlep.halo` attribute.

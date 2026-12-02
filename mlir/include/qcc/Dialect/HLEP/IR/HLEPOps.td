@@ -219,7 +219,8 @@ def BaseChangeOp : HLEPOp<"base_change", [Pure, HLEP_InHaloedFunction]> {
     let hasVerifier = 1;
 }
 
-def ConstantOp : HLEPOp<"constant", [Pure, ConstantLike]> {
+def ConstantOp : HLEPOp<"constant", [Pure, ConstantLike,
+                                     AllTypesMatch<["value", "result"]>]> {
     let summary = "A classical literal of X- or Y-basis type.";
     let description = [{
         Constructs a classical constant of `!hlep.x<n>` or `!hlep.y<n>` from a
@@ -238,22 +239,21 @@ def ConstantOp : HLEPOp<"constant", [Pure, ConstantLike]> {
         }
         ```
 
-        The verifier checks that `value` consists only of valid basis symbols
-        for the result type (`+`/`-` for X, `>`/`<` for Y), with `n` symbols
-        for a result type of size `n`.
+        The value is stored as a `#hlep.basis_state` attribute of the result
+        type (an `n`-bit integer, see `BasisStateAttr`); the textual form
+        shows it as its string of basis symbols. The parser checks that the
+        string consists of `n` valid basis symbols for the result type
+        (`+`/`-` for X, `>`/`<` for Y).
 
         Being classical, the op is `Pure`: allocating the linear value is
         the job of the enclosing `hlep.lin` (see its side effects).
-
-        TODO: consider defining a custom attribute instead of a string.
     }];
 
-    let arguments = (ins StrAttr:$value);
+    let arguments = (ins BasisStateAttr:$value);
     let results = (outs AnyTypeOf<[XType, YType]>:$result);
 
-    let assemblyFormat = "$value attr-dict `:` type($result)";
+    let hasCustomAssemblyFormat = 1;
     let hasFolder = 1;
-    let hasVerifier = 1;
 }
 
 def UnitValueOp : HLEPOp<"unit_value", [Pure]> {
