@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "qcc/Dialect/Qcc/IR/Qcc.h" // IWYU pragma: keep (`qcc::QubitResource` in the generated op classes)
+
 #include <llvm/ADT/Hashing.h>
 #include <llvm/ADT/bit.h>
 #include <mlir/IR/BuiltinOps.h>
@@ -57,19 +59,10 @@ inline llvm::hash_code hash_value(const HamiltonianTermHeader& header) {
 /// The hidden world that the partial linearization of a program is a
 /// family over. A measurement reads it (its outcome is the world's value) and
 /// writes it (the next measurement is a fresh draw), so that two measurements
-/// are never merged, hoisted, or erased. See HLEPEffects.td.
+/// are never merged, hoisted, or erased. See HLEPOps.td.
 struct WorldResource : mlir::SideEffects::Resource::Base<WorldResource> {
   [[nodiscard]] llvm::StringRef getName() const final { return "hlep::World"; }
   [[nodiscard]] bool isAddressable() const override { return false; }
-};
-
-/// The quantum state that linear values are allocated in and freed from.
-/// Addressable, since its effects are attached to the linear values, which
-/// act as handles into it.
-///
-/// TODO: Understand the side-effect implications of this better.
-struct QuantumStateResource : mlir::SideEffects::Resource::Base<QuantumStateResource> {
-  [[nodiscard]] llvm::StringRef getName() const final { return "hlep::QuantumState"; }
 };
 
 } // namespace qcc::hlep

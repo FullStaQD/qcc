@@ -145,7 +145,7 @@ def Qcc_QubitLaneOpInterface : OpInterface<"QubitLaneOpInterface"> {
 // QubitResource
 //===----------------------------------------------------------------------===//
 
-// Side-effect resource for qubits that operations access by reference (see `qcc::QubitResource`).
+// Side-effect resource for the quantum state of the program's qubits.
 def Qcc_QubitResource : Resource<"::qcc::QubitResource">;
 
 //===----------------------------------------------------------------------===//

@@ -651,7 +651,7 @@ void LinOp::getEffects(SmallVectorImpl<SideEffects::EffectInstance<MemoryEffects
   if (!consumesLinear) {
     for (OpResult result : getResults()) {
       if (isa<LinType>(result.getType())) {
-        effects.emplace_back(MemoryEffects::Allocate::get(), result, QuantumStateResource::get());
+        effects.emplace_back(MemoryEffects::Allocate::get(), result, qcc::QubitResource::get());
       }
     }
   }
@@ -659,10 +659,10 @@ void LinOp::getEffects(SmallVectorImpl<SideEffects::EffectInstance<MemoryEffects
   // Linear values into nothing: the op must not be erased as dead.
   if (consumesLinear && !producesLinear) {
     for (OpOperand& operand : getDelinearizedOperandsMutable()) {
-      effects.emplace_back(MemoryEffects::Free::get(), &operand, QuantumStateResource::get());
+      effects.emplace_back(MemoryEffects::Free::get(), &operand, qcc::QubitResource::get());
     }
     if (capturesLinear) {
-      effects.emplace_back(MemoryEffects::Free::get(), QuantumStateResource::get());
+      effects.emplace_back(MemoryEffects::Free::get(), qcc::QubitResource::get());
     }
   }
 }

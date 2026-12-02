@@ -12,10 +12,11 @@
 
 include "mlir/IR/OpBase.td"
 include "mlir/IR/BuiltinTypes.td"
+include "mlir/Interfaces/SideEffectInterfaces.td"
+include "qcc/Dialect/Qcc/IR/QccInterfaces.td"
 include "HLEPDialect.td"
 include "HLEPTypes.td"
 include "HLEPAttrs.td"
-include "HLEPEffects.td"
 include "HLEPInterfaces.td"
 
 //===----------------------------------------------------------------------===//
@@ -31,9 +32,19 @@ def HLEP_InHaloedFunction : NativeOpTrait<"InHaloedFunction"> {
 //===----------------------------------------------------------------------===//
 // HLEP operations
 //
-// Side effects follow HLEPEffects.td: ops with a single world that
-// neither create nor destroy linear values are `Pure`, except `add_phase`,
-// which writes the quantum state; `lin` computes its effects from its body.
+// Side effects: ops whose results are a function of their operands (a single
+// world) and that neither create nor destroy linear values are `Pure`:
+// linearity alone keeps them from being duplicated or hoisted. Everything else
+// is modeled on a resource:
+// - the quantum state of the qubits (`Qcc_QubitResource`, shared with the
+//   other quantum dialects; addressable, since its effects are attached to
+//   the linear values, which act as handles into it), which `add_phase`
+//   writes and `lin` allocates in and frees from;
+// - the hidden world index (`::qcc::hlep::WorldResource`), which only `lin`
+//   attaches from C++.
+// `lin` computes its effects from its body.
+//
+// TODO: Develop a principled theory of these side-effect resources.
 //===----------------------------------------------------------------------===//
 
 // Every op of this dialect is linearity-aware: its own verifier is responsible
@@ -43,7 +54,7 @@ class HLEPOp<string mnemonic, list<Trait> traits = []>
          !listconcat(traits, [HLEP_LinearityAwareOpInterface])>;
 
 def AddPhaseOp : HLEPOp<"add_phase",
-                        [MemoryEffects<[MemWrite<HLEP_QuantumStateResource>]>,
+                        [MemoryEffects<[MemWrite<Qcc_QubitResource>]>,
                          HLEP_InHaloedFunction]> {
     let summary = "Scales the linear fibres of a value by exp(i*alpha), a "
                   "purely imaginary exponent.";
