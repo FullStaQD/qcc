@@ -56,8 +56,9 @@ inline llvm::hash_code hash_value(const HamiltonianTermHeader& header) {
   return llvm::hash_combine(llvm::bit_cast<uint64_t>(header.coefficient), header.size);
 }
 
-/// The hidden world that the partial linearization of a program is a
-/// family over. A measurement reads it (its outcome is the world's value) and
+/// The hidden world (can be seen in the sense of many-worlds picture)
+/// that the partial linearization of a program is a family over.
+/// A measurement reads it (its outcome is the world's value) and
 /// writes it (the next measurement is a fresh draw), so that two measurements
 /// are never merged, hoisted, or erased. See HLEPOps.td.
 struct WorldResource : mlir::SideEffects::Resource::Base<WorldResource> {
