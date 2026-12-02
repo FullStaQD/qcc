@@ -200,8 +200,6 @@ public:
 //===----------------------------------------------------------------------===//
 
 /// Erases `jasp.create_quantum_kernel`: `qref` ops act on the qubits in place and need no quantum state.
-///
-/// NOTE: For this to work, the IR must be ordered correctly at the start of this pass.
 struct CreateQuantumKernelConversion final : OpConversionPattern<jasp::CreateQuantumKernelOp> {
   using OpConversionPattern::OpConversionPattern;
 
