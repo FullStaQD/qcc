@@ -13,9 +13,6 @@
 
 #include <llvm/ADT/Hashing.h>
 #include <llvm/ADT/bit.h>
-#include <mlir/IR/BuiltinOps.h>
-#include <mlir/IR/DialectImplementation.h>
-#include <mlir/IR/PatternMatch.h>
 #include <mlir/IR/Visitors.h>
 #include <mlir/Interfaces/SideEffectInterfaces.h>
 
@@ -23,7 +20,7 @@ namespace qcc::hlep {
 
 /// A single-qubit Pauli operator, used as a factor of a `HamiltonianAttr`
 /// term (see HLEPAttrs.td).
-enum class PauliKind { X, Y, Z };
+enum class PauliKind : uint8_t { X, Y, Z };
 
 /// A Pauli operator acting on a specific qubit, e.g. `X[0]`. One of the
 /// factors making up a `HamiltonianAttr` term.
@@ -34,6 +31,7 @@ struct PauliFactor {
   bool operator==(const PauliFactor& other) const { return kind == other.kind && qubit == other.qubit; }
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 inline llvm::hash_code hash_value(const PauliFactor& factor) { return llvm::hash_combine(factor.kind, factor.qubit); }
 
 /// The coefficient and factor count of a single `HamiltonianAttr` term.
@@ -52,6 +50,7 @@ struct HamiltonianTermHeader {
   }
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 inline llvm::hash_code hash_value(const HamiltonianTermHeader& header) {
   return llvm::hash_combine(llvm::bit_cast<uint64_t>(header.coefficient), header.size);
 }
