@@ -103,6 +103,36 @@ func.func @dominance(%cond: i1) {
 
 // -----
 
+// CHECK-LABEL: func.func @no_reuse_from_branches
+func.func @no_reuse_from_branches(%cond: i1) {
+  scf.if %cond {
+    %a = qcc.alloc : !qcc.qubit_ref
+    qref.single x %a : !qcc.qubit_ref
+    qcc.dealloc %a : !qcc.qubit_ref
+  } else {
+    %b = qcc.alloc : !qcc.qubit_ref
+    qref.single y %b : !qcc.qubit_ref
+    qcc.dealloc %b : !qcc.qubit_ref
+  }
+  %c = qcc.alloc : !qcc.qubit_ref
+  qref.single h %c : !qcc.qubit_ref
+  return
+}
+
+// Neither branch dominates the other so we use a new qubit for each.
+// CHECK:      scf.if
+// CHECK-NEXT:   %[[A:.*]] = qcc.static_ref [0] : !qcc.qubit_ref
+// CHECK-NEXT:   qref.single x %[[A]] : !qcc.qubit_ref
+// CHECK-NEXT: } else {
+// CHECK-NEXT:   %[[B:.*]] = qcc.static_ref [1] : !qcc.qubit_ref
+// CHECK-NEXT:   qref.single y %[[B]] : !qcc.qubit_ref
+// CHECK-NEXT: }
+// The dominance based approach requires to use a *new* qubit here: the deallocs do *not* dominate the alloc of %c.
+// CHECK-NEXT: %[[C:.*]] = qcc.static_ref [2] : !qcc.qubit_ref
+// CHECK-NEXT: qref.single h %[[C]] : !qcc.qubit_ref
+
+// -----
+
 // An allocation in a loop resets its qubits, even fresh ones: the previous iteration leaves them in an unknown state.
 // CHECK-LABEL: func.func @loop
 func.func @loop(%n: index) {
@@ -161,6 +191,32 @@ func.func @branch_cycle(%cond: i1) {
 // CHECK-NEXT:   %[[Q:.*]] = qcc.static_ref [0] : !qcc.qubit_ref
 // CHECK-NEXT:   qref.reset z %[[Q]] : !qcc.qubit_ref
 // CHECK-NEXT:   qref.single x %[[Q]] : !qcc.qubit_ref
+
+// -----
+
+// A qubit that a loop body freed is not reused after the loop, since the dealloc does not dominate the allocation. This
+// costs a qubit, but saves a reset, and the gates after the loop need not wait for it (c.f. #239).
+// CHECK-LABEL: func.func @no_reuse_after_loop
+func.func @no_reuse_after_loop(%n: index) {
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  scf.for %i = %c0 to %n step %c1 {
+    %q = qcc.alloc : !qcc.qubit_ref
+    qref.single x %q : !qcc.qubit_ref
+    qcc.dealloc %q : !qcc.qubit_ref
+  }
+  %r = qcc.alloc : !qcc.qubit_ref
+  qref.single h %r : !qcc.qubit_ref
+  return
+}
+
+// CHECK:      scf.for
+// CHECK-NEXT:   %[[Q:.*]] = qcc.static_ref [0] : !qcc.qubit_ref
+// CHECK-NEXT:   qref.reset z %[[Q]] : !qcc.qubit_ref
+// CHECK-NEXT:   qref.single x %[[Q]] : !qcc.qubit_ref
+// CHECK-NEXT: }
+// CHECK-NEXT: %[[R:.*]] = qcc.static_ref [1] : !qcc.qubit_ref
+// CHECK-NEXT: qref.single h %[[R]] : !qcc.qubit_ref
 
 // -----
 
