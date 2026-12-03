@@ -93,13 +93,11 @@ func.func @fork() {
 // -----
 
 // Double use through a consumer *outside* the dialect.
-func.func private @sink(%c: !magic.ion_chain<0, [0:1]>)
-
-func.func @fork_through_call() {
+func.func @fork_outside_dialect() {
   // expected-error @+1 {{'magic.init' op chain result #0 has 2 uses, but chain values are affine}}
   %c0 = magic.init : !magic.ion_chain<0, [0:1]>
-  func.call @sink(%c0) : (!magic.ion_chain<0, [0:1]>) -> ()
-  func.call @sink(%c0) : (!magic.ion_chain<0, [0:1]>) -> ()
+  test.sink %c0 : !magic.ion_chain<0, [0:1]>
+  test.sink %c0 : !magic.ion_chain<0, [0:1]>
   return
 }
 

@@ -25,14 +25,12 @@ func.func @chain_returned() -> !c {
 
 !c = !magic.ion_chain<0, [0:1]>
 
-func.func private @sink(!c)
-
 func.func @chain_used_in_region(%flag: i1) {
   %c0 = magic.init : !c
   %c1 = magic.rz %c0 ions [0] {angles = [0.5]} : !c
   scf.if %flag {
-    // expected-error @+1 {{'func.call' op is not a magic op but uses an ion chain, which magic-layer does not support}}
-    func.call @sink(%c1) : (!c) -> ()
+    // expected-error @+1 {{'test.sink' op is not a magic op but uses an ion chain, which magic-layer does not support}}
+    test.sink %c1 : !c
   }
   return
 }

@@ -11,8 +11,8 @@
 func.func @main() {
   %q0, %q1, %q2, %q3 = qcc.static_ref [0, 1, 2, 3] : !qcc.qubit_ref
   qref.single h %q0 : !qcc.qubit_ref  // qubit never used later (dead)
-  qref.single h %q2 : !qcc.qubit_ref
-  qref.pair cx %q2, %q3 : !qcc.qubit_ref
+  qref.single h %q3 : !qcc.qubit_ref
+  qref.pair cx %q3, %q2 : !qcc.qubit_ref
   %m2 = qref.measure z %q2 : !qcc.qubit_ref -> i1
   qcc.record_int %m2 : i1
   return
@@ -43,7 +43,9 @@ func.func @main() {
 // CHECK-SIM-NEXT: OUTPUT INT {{[01]}}
 // CHECK-SIM-NOT:  OUTPUT INT {{[^01]}}
 
-// With the garbage bit the correlation of the pair shows: 0 (|00>) or 3 (|11>).
+// Garbage bits have no defined value, as the compiler drops what no record needs: here the tail of the cx on q3. With
+// q3 as the control of the cx, that tail is a mere rz, so the garbage bit still shows the correlation of the pair:
+// 0 (|00>) or 3 (|11>).
 // CHECK-ALL-BITS:      METADATA required_num_results 2
 // CHECK-ALL-BITS-NEXT: OUTPUT INT {{[03]}}
 // CHECK-ALL-BITS-NOT:  OUTPUT INT {{[^03]}}
