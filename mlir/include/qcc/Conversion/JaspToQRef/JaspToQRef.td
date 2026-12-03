@@ -30,7 +30,7 @@ def ConvertJaspToQRef : Pass<"convert-jasp-to-qref", "mlir::ModuleOp"> {
 
       TODO(#232): Support `jasp.slice` and `jasp.fuse`.
 
-      TODO: Yes more than 64 qubits being measured silently discards measurement results. This is a known issue of
+      TODO: More than 64 qubits being measured silently discards measurement results. This is a known issue of
       Qrisp's semantics. We have to find a way to deal with this: User warning, error, etc. There is a way to handle
       more than 64 qubits but it requires the user to use big integers (see
       https://qrisp.eu/reference/Jasp/Scalable%20Integer%20Type.html).
@@ -63,4 +63,31 @@ def ConvertJaspToQRef : Pass<"convert-jasp-to-qref", "mlir::ModuleOp"> {
     "qcc::QccDialect",
     "qcc::qref::QRefDialect"
   ];
+}
+
+def AddEntrypointToMain : Pass<"add-entrypoint-to-main", "mlir::ModuleOp"> {
+  let summary = "Adds the `qcc.entry_point` attribute to any function called `@main`.";
+  let description = [{
+      The QIR conversion pipeline relies on the `qcc.entry_point` attribute to identify a function from which a quantum
+      program starts. Frontends such as qrisp follow the convention of naming the entry-point function `@main` in the
+      generated MLIR but do not attach the attribute themselves.
+
+      This pass looks up the function whose name matches the configured entry-point name (`main` by default) and
+      attaches the `qcc.entry_point` unit attribute to it. If the function already carries the attribute, the pass is a
+      no-op. If no function with the configured name can be found, the pass emits an error and fails.
+
+      Note that the pass does not inspect other functions in the module: any pre-existing `qcc.entry_point` annotation
+      on a different function is left untouched. Multiple entry points are not forbidden _in general_ (QIR allows that),
+      but specific frontends or backends might introduce constraints that forbid that.
+
+      TODO: This convention will likely have to evolve once the program input becomes more complex (multiple kernels, a
+      separate classical entry-point, etc.).
+  }];
+
+  let options = [
+    Option<"entryPointName", "entry-point-name", "std::string", /*default=*/"\"main\"",
+           "Name of the function to be marked as the entry-point.">
+  ];
+
+  let dependentDialects = ["mlir::func::FuncDialect"];
 }

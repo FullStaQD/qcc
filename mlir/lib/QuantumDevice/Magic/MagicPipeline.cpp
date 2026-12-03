@@ -9,7 +9,6 @@
 
 #include "qcc/QuantumDevice/Magic/MagicPipeline.h"
 
-#include "qcc/Conversion/QCToQRef/QCToQRef.h"
 #include "qcc/Conversion/QCircToMagic/QCircToMagic.h"
 #include "qcc/Conversion/QRefToQCirc/QRefToQCirc.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h"
@@ -27,9 +26,8 @@ void addLoweringPassesMagic(mlir::PassManager& pm) {
   pm.addPass(qcc::createConvertReturnToOutputRecording());
   pm.addPass(qcc::createQccUnpackRecordInt());
 
-  // qc -> qref -> qcirc
+  // qref -> qcirc
   mlir::OpPassManager& lowering = pm.nest<mlir::func::FuncOp>();
-  lowering.addPass(qcc::createConvertQCToQRef());
   lowering.addPass(qcc::createConvertQRefToQCirc());
 
   // Dead code elimination.

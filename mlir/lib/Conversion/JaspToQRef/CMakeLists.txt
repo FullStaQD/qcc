@@ -1,5 +1,6 @@
 add_mlir_conversion_library(
   QCCJaspToQRef
+  AddEntrypointToMain.cpp
   ConvertJaspToQRef.cpp
   LINK_LIBS
   PRIVATE

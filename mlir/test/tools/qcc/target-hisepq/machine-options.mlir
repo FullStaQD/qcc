@@ -23,32 +23,25 @@
 // RUN: not qcc --target=hisepq -mattr=+zvl128b,+v --compile-to=mlir %s 2>&1 | FileCheck %s --check-prefix=CHECK-UNKNOWN
 
 func.func @main() attributes { qcc.entry_point } {
-    %q0 = qc.static 0 : !qc.qubit
-    %q1 = qc.static 1 : !qc.qubit
-    %q2 = qc.static 2 : !qc.qubit
-    %q3 = qc.static 3 : !qc.qubit
-    %q4 = qc.static 4 : !qc.qubit
-    %q5 = qc.static 5 : !qc.qubit
-    %q6 = qc.static 6 : !qc.qubit
-    %q7 = qc.static 7 : !qc.qubit
+    %q0, %q1, %q2, %q3, %q4, %q5, %q6, %q7 = qcc.static_ref [0, 1, 2, 3, 4, 5, 6, 7] : !qcc.qubit_ref
 
-    qc.h %q0 : !qc.qubit
-    qc.h %q1 : !qc.qubit
-    qc.h %q2 : !qc.qubit
-    qc.h %q3 : !qc.qubit
-    qc.h %q4 : !qc.qubit
-    qc.h %q5 : !qc.qubit
-    qc.h %q6 : !qc.qubit
-    qc.h %q7 : !qc.qubit
+    qref.single h %q0 : !qcc.qubit_ref
+    qref.single h %q1 : !qcc.qubit_ref
+    qref.single h %q2 : !qcc.qubit_ref
+    qref.single h %q3 : !qcc.qubit_ref
+    qref.single h %q4 : !qcc.qubit_ref
+    qref.single h %q5 : !qcc.qubit_ref
+    qref.single h %q6 : !qcc.qubit_ref
+    qref.single h %q7 : !qcc.qubit_ref
 
-    %m0 = qc.measure %q0 : !qc.qubit -> i1
-    %m1 = qc.measure %q1 : !qc.qubit -> i1
-    %m2 = qc.measure %q2 : !qc.qubit -> i1
-    %m3 = qc.measure %q3 : !qc.qubit -> i1
-    %m4 = qc.measure %q4 : !qc.qubit -> i1
-    %m5 = qc.measure %q5 : !qc.qubit -> i1
-    %m6 = qc.measure %q6 : !qc.qubit -> i1
-    %m7 = qc.measure %q7 : !qc.qubit -> i1
+    %m0 = qref.measure z %q0 : !qcc.qubit_ref -> i1
+    %m1 = qref.measure z %q1 : !qcc.qubit_ref -> i1
+    %m2 = qref.measure z %q2 : !qcc.qubit_ref -> i1
+    %m3 = qref.measure z %q3 : !qcc.qubit_ref -> i1
+    %m4 = qref.measure z %q4 : !qcc.qubit_ref -> i1
+    %m5 = qref.measure z %q5 : !qcc.qubit_ref -> i1
+    %m6 = qref.measure z %q6 : !qcc.qubit_ref -> i1
+    %m7 = qref.measure z %q7 : !qcc.qubit_ref -> i1
 
     qcc.record_int %m0 : i1
     qcc.record_int %m1 : i1

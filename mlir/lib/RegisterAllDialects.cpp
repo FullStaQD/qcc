@@ -50,7 +50,6 @@
 #include "mlir/Dialect/MemRef/Transforms/AllocationOpInterfaceImpl.h"
 #include "mlir/Dialect/MemRef/Transforms/BufferViewFlowOpInterfaceImpl.h"
 #include "mlir/Dialect/MemRef/Transforms/RuntimeOpVerification.h"
-#include "mlir/Dialect/QC/IR/QCDialect.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/Dialect/SCF/IR/ValueBoundsOpInterfaceImpl.h"
 #include "mlir/Dialect/SCF/Transforms/BufferDeallocationOpInterfaceImpl.h"
@@ -80,10 +79,9 @@ void qcc::registerAllDialects(mlir::DialectRegistry& registry) {
                   mlir::LLVM::LLVMDialect, mlir::math::MathDialect, mlir::memref::MemRefDialect, mlir::scf::SCFDialect,
                   mlir::tensor::TensorDialect, mlir::ub::UBDialect, mlir::vector::VectorDialect>();
 
-  // Our dialects and mqt-core's QC dialect:
-  registry
-      .insert<jasp::JaspDialect, mlir::qc::QCDialect, qcc::magic::MagicDialect, qcc::oq3::OQ3Dialect, qcc::QccDialect,
-              qcc::qcf::QCFDialect, qcc::qcirc::QCircDialect, qcc::qref::QRefDialect, qcc::qvec::QVecDialect>();
+  // Our dialects:
+  registry.insert<jasp::JaspDialect, qcc::magic::MagicDialect, qcc::oq3::OQ3Dialect, qcc::QccDialect,
+                  qcc::qcf::QCFDialect, qcc::qcirc::QCircDialect, qcc::qref::QRefDialect, qcc::qvec::QVecDialect>();
 
   // The external models `mlir::registerAllDialects` registers for the upstream dialects above, except the sharding and
   // transform ones (their dialects are not registered). E.g. OneShotBufferize needs the bufferizable op interfaces.
