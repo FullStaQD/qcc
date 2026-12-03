@@ -87,7 +87,7 @@ bool isClassicalType(mlir::Type type);
 
 namespace qcc {
 
-/// Side-effect resource for the global quantum state. An operation that acts on a qubit through a
+/// Side-effect resource for the quantum state of the program's qubits. An operation that acts on a qubit through a
 /// reference reads and writes this resource, `qcc.alloc` allocates in it, and `qcc.dealloc` frees in it.
 ///
 /// Like every resource, it is part of the default resource: effects on qubits may conflict with effects on the default
