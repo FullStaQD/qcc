@@ -2,6 +2,7 @@ add_mlir_dialect_library(
   QCCQccTransforms
   AttachDevice.cpp
   ConvertReturnToOutputRecording.cpp
+  OneShotBufferize.cpp
   UnpackRecordInt.cpp
   LINK_LIBS
   PRIVATE
@@ -10,5 +11,9 @@ add_mlir_dialect_library(
   MLIRIR
   MLIRPass
   MLIRSupport
+  MLIRBufferizationDialect
+  MLIRBufferizationTransforms
+  MLIRMemRefDialect
+  MLIRTensorDialect
   QCCMagicDialect
   QCCQccDialect)
