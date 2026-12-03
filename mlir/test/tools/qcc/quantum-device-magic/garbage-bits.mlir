@@ -43,8 +43,9 @@ func.func @main() {
 // CHECK-SIM-NEXT: OUTPUT INT {{[01]}}
 // CHECK-SIM-NOT:  OUTPUT INT {{[^01]}}
 
-// With the garbage bit the correlation of the pair shows: 0 (|00>) or 3 (|11>). This needs q3 as the control of the
-// cx: nothing records q3, so the compiler drops the tail of the cx on it, which on the control is a mere rz.
+// Garbage bits have no defined value, as the compiler drops what no record needs: here the tail of the cx on q3. With
+// q3 as the control of the cx, that tail is a mere rz, so the garbage bit still shows the correlation of the pair:
+// 0 (|00>) or 3 (|11>).
 // CHECK-ALL-BITS:      METADATA required_num_results 2
 // CHECK-ALL-BITS-NEXT: OUTPUT INT {{[03]}}
 // CHECK-ALL-BITS-NOT:  OUTPUT INT {{[^03]}}
