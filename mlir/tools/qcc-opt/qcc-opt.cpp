@@ -19,6 +19,7 @@
 #include "qcc/Conversion/ToHiSEPQ/ToHiSEPQ.h"
 #include "qcc/Conversion/ToQIR/ToQIR.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h"
+#include "qcc/Dialect/OQ3/Transforms/Passes.h"
 #include "qcc/Dialect/QCirc/Transforms/Passes.h"
 #include "qcc/Dialect/QVec/Transforms/Passes.h"
 #include "qcc/Dialect/Qcc/Transforms/Passes.h"
@@ -71,7 +72,6 @@ int main(int argc, char** argv) {
   qcc::registerFinalizeToQIR();
   qcc::registerConvertReturnToOutputRecording();
   qcc::registerQccUnpackRecordInt();
-  qcc::registerQccRecordMeasurements();
   qcc::registerJaspCheckStaticQubitAllocation();
   qcc::registerConvertMemrefToStaticQubits();
   mlir::registerConvertFuncToLLVMPass();
@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
   qcc::registerQVecMerge();
   qcc::registerQCircPasses();
   qcc::magic::registerMagicPasses();
+  qcc::oq3::registerOQ3Passes();
   qcc::registerQccAttachDevice();
 
   return mlir::asMainReturnCode(mlir::MlirOptMain(argc, argv, "qcc optimizer", registry));

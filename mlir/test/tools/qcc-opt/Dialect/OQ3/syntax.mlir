@@ -29,6 +29,10 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %bits = oq3.constant #oq3.bitstring<"01"> : !oq3.bits<2>
     // CHECK: oq3.declare "d" [%[[TWO]] : !oq3.int] = %[[BITS]] : !oq3.bits<2> : !qcc.ref<!oq3.bits<2>>
     %d = oq3.declare "d" [%two : !oq3.int] = %bits : !oq3.bits<2> : !qcc.ref<!oq3.bits<2>>
+    // CHECK: oq3.declare output "e" : !qcc.ref<!oq3.bit>
+    %e = oq3.declare output "e" : !qcc.ref<!oq3.bit>
+    // CHECK: oq3.declare output "f" [%[[TWO]] : !oq3.int] : !qcc.ref<!oq3.bits<2>>
+    %f_out = oq3.declare output "f" [%two : !oq3.int] : !qcc.ref<!oq3.bits<2>>
 
     // CHECK: %[[HEX:.*]] = oq3.constant #oq3.int<31> : !oq3.int
     %hex = oq3.constant #oq3.int<31> : !oq3.int
@@ -94,6 +98,8 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 // CHECK-CANON:       oq3.qubit_decl "r"
 // CHECK-CANON:       oq3.declare "c"
 // CHECK-CANON:       oq3.declare "d"
+// CHECK-CANON:       oq3.declare output "e"
+// CHECK-CANON:       oq3.declare output "f"
 // CHECK-CANON-NOT:   oq3.binary div
 // CHECK-CANON:       oq3.gate_call @rx
 // CHECK-CANON:       oq3.barrier [%{{.*}} : !qcc.qubit_ref]

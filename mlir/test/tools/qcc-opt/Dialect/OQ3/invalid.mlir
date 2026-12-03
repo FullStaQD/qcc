@@ -550,3 +550,22 @@ module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.int = "wide">} {}
 
 // expected-error @below {{the data layout entry for '!oq3.float' must be 16, 32, 64 or 128}}
 module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.float = 48>} {}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %bit = oq3.constant #oq3.bitstring<"1"> : !oq3.bits<1>
+    // expected-error @below {{'oq3.declare' op declares an output, so it has no initial value}}
+    %c = oq3.declare output "c" = %bit : !oq3.bits<1> : !qcc.ref<!oq3.bits<1>>
+    return
+  }
+}
+
+// -----
+
+func.func @f() {
+  // expected-error @below {{'oq3.declare' op is only valid directly in the entry function ('qcc.entry_point')}}
+  %c = oq3.declare output "c" : !qcc.ref<!oq3.bit>
+  return
+}

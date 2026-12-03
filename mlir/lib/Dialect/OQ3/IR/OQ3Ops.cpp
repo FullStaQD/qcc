@@ -157,6 +157,14 @@ LogicalResult DeclareOp::verify() {
     return emitOpError() << "declares a variable of type " << elementType
                          << ", but only 'bit' and 'bit[n]' variables are supported";
   }
+  if (getOutput()) {
+    if (failed(verifyInEntryBody(*this))) {
+      return failure();
+    }
+    if (getInit()) {
+      return emitOpError() << "declares an output, so it has no initial value";
+    }
+  }
   if (getInit() && getInit().getType() != elementType) {
     return emitOpError() << "initial value of type " << getInit().getType() << " does not match the variable type "
                          << elementType;

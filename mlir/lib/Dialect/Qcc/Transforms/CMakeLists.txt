@@ -2,7 +2,6 @@ add_mlir_dialect_library(
   QCCQccTransforms
   AttachDevice.cpp
   ConvertReturnToOutputRecording.cpp
-  RecordMeasurements.cpp
   UnpackRecordInt.cpp
   LINK_LIBS
   PRIVATE
@@ -12,5 +11,4 @@ add_mlir_dialect_library(
   MLIRPass
   MLIRSupport
   QCCMagicDialect
-  QCCQccDialect
-  QCCQRefDialect)
+  QCCQccDialect)

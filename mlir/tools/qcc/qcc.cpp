@@ -11,6 +11,7 @@
 
 #include "qcc/Compiler/Compiler.h"
 #include "qcc/Dialect/OQ3/Import/Import.h"
+#include "qcc/Dialect/OQ3/Transforms/Passes.h"
 #include "qcc/QuantumDevice/QuantumDeviceRegistry.h"
 #include "qcc/RegisterAllDialects.h"
 #include "qcc/Support/Version.h"
@@ -100,6 +101,10 @@ int main(int argc, char** argv) {
       cl::cat(qccCategory));
   const cl::list<std::string> includeDirs("I", cl::desc("Directory to search for OpenQASM include files"),
                                           cl::value_desc("directory"), cl::Prefix, cl::cat(qccCategory));
+  const cl::opt<bool> oq3AutoOutput(
+      "oq3-auto-output",
+      cl::desc("Record the final values of all classical variables of an OpenQASM program (see oq3-auto-output)"),
+      cl::init(false), cl::cat(qccCategory));
   const cl::opt<std::string> targetOption(
       "target",
       cl::desc("Target backend to compile for (see --list-targets). Default: qir, or none with a quantum device"),
@@ -166,6 +171,10 @@ int main(int argc, char** argv) {
 
   if (frontend != qcc::Frontend::OpenQasm && includeDirs.getNumOccurrences() > 0) {
     llvm::errs() << "error: -I requires an OpenQASM input (see --frontend)\n";
+    return 1;
+  }
+  if (frontend != qcc::Frontend::OpenQasm && oq3AutoOutput) {
+    llvm::errs() << "error: --oq3-auto-output requires an OpenQASM input (see --frontend)\n";
     return 1;
   }
 
@@ -291,6 +300,10 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  // TODO: Drop this once the importer parses `output` declarations.
+  if (oq3AutoOutput) {
+    pm.addPass(qcc::oq3::createOQ3AutoOutput());
+  }
   if (mlir::failed(qcc::buildPipeline(pm, frontend, target, *features, numQubitControlLines, quantumDevice,
                                       deviceDescription))) {
     return 1;
