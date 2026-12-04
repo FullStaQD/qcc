@@ -5,7 +5,7 @@
 
 // CHECK-LABEL: func.func @unused_coin_flip
 // CHECK:         hlep.lin () -> (i1)
-func.func @unused_coin_flip(%u : !hlep.unit) -> !hlep.unit attributes { hlep.halo } {
+func.func @unused_coin_flip() attributes { hlep.halo } {
     %r = hlep.lin () -> (i1) {
         %p = hlep.lin () -> (!hlep.lin<!hlep.x<1>>) {
             %c = hlep.constant "+" : !hlep.x<1>
@@ -17,29 +17,40 @@ func.func @unused_coin_flip(%u : !hlep.unit) -> !hlep.unit attributes { hlep.hal
         }
         hlep.output () carrying (%b : i1)
     }
-    return %u : !hlep.unit
+    return
 }
 
 // CHECK-LABEL: func.func @unused_pure_lin
 // CHECK-NOT:     hlep.lin
 // CHECK:         return
-func.func @unused_pure_lin(%u : !hlep.unit, %a : i1) -> !hlep.unit attributes { hlep.halo } {
+func.func @unused_pure_lin(%a : i1) attributes { hlep.halo } {
     %r = hlep.lin () -> (i1) {
         %x = arith.xori %a, %a : i1
         hlep.output () carrying (%x : i1)
     }
-    return %u : !hlep.unit
+    return
 }
 
-// A phase acts on the quantum state, not on the value: it is not dead even
-// if its result is unused.
+// A phase acts on the quantum state: it is not dead, neither as a global
+// phase nor as a phase controlled on a delinearized value.
 
-// CHECK-LABEL: func.func @unused_phase
+// CHECK-LABEL: func.func @global_phase
 // CHECK:         hlep.add_phase
-func.func @unused_phase(%s : !hlep.lin<i1>) -> !hlep.lin<i1> attributes { hlep.halo } {
+func.func @global_phase() attributes { hlep.halo } {
+    %pi = arith.constant 3.141592653589793 : f64
+    hlep.add_phase %pi : f64
+    return
+}
+
+// CHECK-LABEL: func.func @controlled_phase
+// CHECK:         scf.if
+// CHECK-NEXT:      hlep.add_phase
+func.func @controlled_phase(%s : !hlep.lin<i1>) -> !hlep.lin<i1> attributes { hlep.halo } {
     %o = hlep.lin (%b : i1 from %s : !hlep.lin<i1>) -> (!hlep.lin<i1>) {
-        %pi = arith.constant 3.141592653589793 : f64
-        %p = hlep.add_phase %pi, %b : (f64, i1) -> i1
+        scf.if %b {
+            %pi = arith.constant 3.141592653589793 : f64
+            hlep.add_phase %pi : f64
+        }
         hlep.output (%b : i1)
     }
     return %o : !hlep.lin<i1>

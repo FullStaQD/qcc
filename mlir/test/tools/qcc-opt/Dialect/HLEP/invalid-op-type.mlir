@@ -1,18 +1,9 @@
 // RUN: qcc-opt %s --split-input-file --verify-diagnostics
 
-func.func private @add_phase_mismatched_types(%alpha: f64, %t: !hlep.lin<i1>) -> !hlep.lin<i2>
-    attributes { hlep.halo = #hlep.halo } {
-    // expected-error @below {{expected result type ('!hlep.lin<i2>') to match input type ('!hlep.lin<i1>')}}
-    %0 = "hlep.add_phase"(%alpha, %t) : (f64, !hlep.lin<i1>) -> !hlep.lin<i2>
-    return %0 : !hlep.lin<i2>
-}
-
-// -----
-
-func.func private @base_change_not_lin(%t: !hlep.unit) -> !hlep.lin<i1>
+func.func private @base_change_not_lin(%t: i1) -> !hlep.lin<i1>
     attributes { hlep.halo = #hlep.halo } {
     // expected-error @below {{expected input and result types to be 'lin' types}}
-    %0 = hlep.base_change %t : !hlep.unit -> !hlep.lin<i1>
+    %0 = hlep.base_change %t : i1 -> !hlep.lin<i1>
     return %0 : !hlep.lin<i1>
 }
 

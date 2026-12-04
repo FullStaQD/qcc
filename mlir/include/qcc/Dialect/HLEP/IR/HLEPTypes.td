@@ -38,18 +38,6 @@ def LinType : HLEPType<"Lin", "lin"> {
     let assemblyFormat = "`<` $elementType `>`";
 }
 
-def UnitType : HLEPType<"Unit", "unit"> {
-    let summary = "In linear context, the tensor unit of the linear product.";
-    let description = [{
-        Semantically identical to `none` type, but safe against accidental
-        deletion from function signatures. Classical unit in classical context,
-        linear unit in linear context.
-
-        `LinearHalo`-attributed functions must take/return this type instead
-        of having zero arguments/results.
-    }];
-}
-
 def XType : HLEPType<"X", "x"> {
     let summary = "Classical type for length-n strings over the X-basis "
                   "symbols {+, -}.";

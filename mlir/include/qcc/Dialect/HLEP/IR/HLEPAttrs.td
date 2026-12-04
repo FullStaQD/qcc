@@ -43,8 +43,9 @@ def HaloAttr : HLEPAttr<"Halo", "halo"> {
 
         `HLEPDialect::verifyOperationAttribute` (see HLEPDialect.cpp) hooks
         into the verifier of *any* operation this attribute is attached to and
-        currently only checks that the op is function-like
-        (`FunctionOpInterface`) with a non-empty argument and result list.
+        checks that the op is function-like (`FunctionOpInterface`) and, for a
+        function with a body, that its values subject to linearity are used
+        exactly once.
     }];
 }
 

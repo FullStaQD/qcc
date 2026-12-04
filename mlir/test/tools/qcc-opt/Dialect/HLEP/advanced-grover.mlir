@@ -4,7 +4,7 @@
 
 // Prepares 4 qubits in the |0000> state.
 // CHECK-LABEL: func.func @zero_register_4
-func.func @zero_register_4(%_ : !hlep.unit) -> !hlep.lin<i4> attributes { hlep.halo = #hlep.halo } {
+func.func @zero_register_4() -> !hlep.lin<i4> attributes { hlep.halo = #hlep.halo } {
     %out_register = hlep.lin (
     ) -> (!hlep.lin<i4>) {
         %zero = arith.constant 0 : i4
@@ -123,8 +123,8 @@ func.func @insert_4(%rest : !hlep.lin<i3>, %qubit : !hlep.lin<i1>, %i : index) -
 
 
 // CHECK-LABEL: func.func @uniform_superposition_4
-func.func @uniform_superposition_4(%_ : !hlep.unit) -> !hlep.lin<i4> attributes { hlep.halo = #hlep.halo } {
-    %zero = func.call @zero_register_4(%_) : (!hlep.unit) -> !hlep.lin<i4>
+func.func @uniform_superposition_4() -> !hlep.lin<i4> attributes { hlep.halo = #hlep.halo } {
+    %zero = func.call @zero_register_4() : () -> !hlep.lin<i4>
     %superposition = func.call @hadamard_4(%zero) : (!hlep.lin<i4>) -> !hlep.lin<i4>
     return %superposition : !hlep.lin<i4>
 }
@@ -137,14 +137,11 @@ func.func @phase_tag_4(%state : !hlep.lin<i4>, %oracle: (i4) -> i1) -> !hlep.lin
         %bits: i4 from %state : !hlep.lin<i4>
     ) -> (!hlep.lin<i4>) {
         %phase_bit = func.call_indirect %oracle(%bits) : (i4) -> i1
-        %phase_tagged_bits = scf.if %phase_bit -> i4 {
+        scf.if %phase_bit {
             %pi = arith.constant 3.141592653589793 : f64
-            %inverted_bits = hlep.add_phase %pi, %bits : (f64, i4) -> i4
-            scf.yield %inverted_bits : i4
-        } else {
-            scf.yield %bits : i4
+            hlep.add_phase %pi : f64
         }
-        hlep.output (%phase_tagged_bits : i4)
+        hlep.output (%bits : i4)
     }
     return %out_oracle : !hlep.lin<i4>
 }
@@ -176,14 +173,11 @@ func.func @diffusion_4(%state : !hlep.lin<i4>) -> !hlep.lin<i4> attributes { hle
     ) -> (!hlep.lin<i4>) {
         %zero = arith.constant 0 : i4
         %is_zero = arith.cmpi eq, %bits, %zero : i4
-        %tagged_bits = scf.if %is_zero -> i4 {
+        scf.if %is_zero {
             %pi = arith.constant 3.141592653589793 : f64
-            %inverted_bits = hlep.add_phase %pi, %bits : (f64, i4) -> i4
-            scf.yield %inverted_bits : i4
-        } else {
-            scf.yield %bits : i4
+            hlep.add_phase %pi : f64
         }
-        hlep.output (%tagged_bits : i4)
+        hlep.output (%bits : i4)
     }
     %out_state = func.call @hadamard_4(%tagged_state) : (!hlep.lin<i4>) -> !hlep.lin<i4>
     return %out_state : !hlep.lin<i4>
@@ -212,8 +206,7 @@ func.func @grover_4(%oracle : (i4) -> i1) -> i4 attributes { hlep.halo = #hlep.h
     %c1 = arith.constant 1 : index
     %c3 = arith.constant 3 : index
 
-    %_ = hlep.unit_value : !hlep.unit
-    %superposition = func.call @uniform_superposition_4(%_) : (!hlep.unit) -> !hlep.lin<i4>
+    %superposition = func.call @uniform_superposition_4() : () -> !hlep.lin<i4>
 
     %final_state = scf.for %iteration = %c0 to %c3 step %c1 iter_args(%state = %superposition) -> (!hlep.lin<i4>) {
         %tagged = func.call @phase_tag_4(%state, %oracle) : (!hlep.lin<i4>, (i4) -> i1) -> !hlep.lin<i4>

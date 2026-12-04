@@ -22,7 +22,7 @@ func.func private @two_uses(%v: !hlep.lin<i1>) -> (!hlep.lin<i1>, !hlep.lin<i1>)
 
 func.func private @make_qubit() -> !hlep.lin<i1>
 
-func.func private @two_uses_locally_defined(%1: !hlep.unit) -> (!hlep.lin<i1>, !hlep.lin<i1>) attributes { hlep.halo = #hlep.halo } {
+func.func private @two_uses_locally_defined() -> (!hlep.lin<i1>, !hlep.lin<i1>) attributes { hlep.halo = #hlep.halo } {
     %v = func.call @make_qubit() : () -> !hlep.lin<i1>
     // expected-error @below {{'hlep.halo' result #0 of 'func.call' is subject to linearity, but is used more than once}}
     // expected-note @below {{used 2 times here}}
@@ -215,7 +215,7 @@ func.func private @sink(!hlep.lin<i1>) -> ()
 
 // The use itself is by a linearity-aware op, but it is nested in the body of
 // `tensor.generate`, which runs once per tensor element.
-func.func private @used_inside_unaware_region(%v: !hlep.lin<i1>) -> (tensor<4xi1>, !hlep.unit)
+func.func private @used_inside_unaware_region(%v: !hlep.lin<i1>) -> tensor<4xi1>
     attributes { hlep.halo = #hlep.halo } {
     %false = arith.constant false
     // expected-note @below {{enclosing operation}}
@@ -225,8 +225,7 @@ func.func private @used_inside_unaware_region(%v: !hlep.lin<i1>) -> (tensor<4xi1
         func.call @sink(%v) : (!hlep.lin<i1>) -> ()
         tensor.yield %false : i1
     } : tensor<4xi1>
-    %unit = hlep.unit_value : !hlep.unit
-    return %t, %unit : tensor<4xi1>, !hlep.unit
+    return %t : tensor<4xi1>
 }
 
 // -----
@@ -295,7 +294,7 @@ func.func private @loop_extracts_twice(%state : !hlep.lin<i4>) -> !hlep.lin<i4> 
 // -----
 
 // The register carried out of the loop is never used.
-func.func private @loop_result_dropped(%state : !hlep.lin<i4>) -> !hlep.unit attributes { hlep.halo } {
+func.func private @loop_result_dropped(%state : !hlep.lin<i4>) attributes { hlep.halo } {
     %c0 = arith.constant 0 : index
     %c1 = arith.constant 1 : index
     %c4 = arith.constant 4 : index
@@ -303,6 +302,5 @@ func.func private @loop_result_dropped(%state : !hlep.lin<i4>) -> !hlep.unit att
     %out = scf.for %i = %c0 to %c4 step %c1 iter_args(%reg = %state) -> (!hlep.lin<i4>) {
         scf.yield %reg : !hlep.lin<i4>
     }
-    %unit = hlep.unit_value : !hlep.unit
-    return %unit : !hlep.unit
+    return
 }

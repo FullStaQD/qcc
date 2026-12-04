@@ -333,10 +333,6 @@ static LogicalResult verifyInputResultTypesMatch(Operation* op, Type inputType, 
   return success();
 }
 
-LogicalResult AddPhaseOp::verify() {
-  return verifyInputResultTypesMatch(getOperation(), getInput().getType(), getResult().getType());
-}
-
 /// Returns `N` for `iN`, `!hlep.x<N>`, or `!hlep.y<N>`.
 static std::optional<int64_t> getBasisSize(Type type) {
   if (auto intType = dyn_cast<IntegerType>(type)) {
@@ -633,10 +629,10 @@ void LinOp::getEffects(SmallVectorImpl<SideEffects::EffectInstance<MemoryEffects
 
   // A classical `carrying` result that depends on a delinearized value is a
   // measurement outcome: the op has several worlds. Linear `carrying`
-  // results (e.g. the target of a controlled gate) and units do not branch.
+  // results (e.g. the target of a controlled gate) do not branch.
   auto output = dyn_cast<OutputOp>(body.front().getTerminator());
   bool branchesWorlds = !output || llvm::any_of(output.getAuxiliaryResults(), [&](Value aux) {
-    return !isa<LinType, UnitType>(aux.getType()) && mayDependOnDelinearized(body, aux);
+    return !isa<LinType>(aux.getType()) && mayDependOnDelinearized(body, aux);
   });
   if (branchesWorlds) {
     effects.emplace_back(MemoryEffects::Read::get(), WorldResource::get());
@@ -676,8 +672,7 @@ Operation* HLEPDialect::materializeConstant(OpBuilder& builder, Attribute value,
 }
 
 /// Verifier for function-like operations latched on via `hlep.halo` attribute.
-/// Checks that the function has at least one argument and one result,
-/// and that all values subject to linearity within the function are provably used exactly once.
+/// Checks that all values subject to linearity within the function are provably used exactly once.
 LogicalResult HLEPDialect::verifyOperationAttribute(Operation* op, NamedAttribute attribute) {
   std::string haloAttrName = (getNamespace() + "." + HaloAttr::getMnemonic()).str();
   if (attribute.getName() != haloAttrName) {
@@ -687,17 +682,6 @@ LogicalResult HLEPDialect::verifyOperationAttribute(Operation* op, NamedAttribut
   auto funcOp = dyn_cast<FunctionOpInterface>(op);
   if (!funcOp) {
     return op->emitError("'") << haloAttrName << "' is only valid on function-like operations";
-  }
-
-  if (funcOp.getNumArguments() == 0) {
-    return op->emitError("'") << haloAttrName
-                              << "' function must not have zero arguments; use "
-                                 "'!hlep.unit' instead";
-  }
-  if (funcOp.getNumResults() == 0) {
-    return op->emitError("'") << haloAttrName
-                              << "' function must not have zero results; use "
-                                 "'!hlep.unit' instead";
   }
 
   if (!funcOp.isExternal()) {

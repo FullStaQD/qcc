@@ -37,9 +37,9 @@ def HLEP_InHaloedFunction : NativeOpTrait<"InHaloedFunction"> {
 // linearity alone keeps them from being duplicated or hoisted. Everything else
 // is modeled on a resource:
 // - the quantum state of the qubits (`Qcc_QubitResource`, shared with the
-//   other quantum dialects; addressable, since its effects are attached to
-//   the linear values, which act as handles into it), which `add_phase`
-//   writes and `lin` allocates in and frees from;
+//   other quantum dialects; `lin` attaches its effects to the linear values,
+//   which act as handles into it), which `lin` allocates in and frees from,
+//   and which `add_phase` reads and writes as a whole;
 // - the hidden world index (`::qcc::hlep::WorldResource`), which only `lin`
 //   attaches from C++.
 // `lin` computes its effects from its body.
@@ -54,38 +54,41 @@ class HLEPOp<string mnemonic, list<Trait> traits = []>
          !listconcat(traits, [HLEP_LinearityAwareOpInterface])>;
 
 def AddPhaseOp : HLEPOp<"add_phase",
-                        [MemoryEffects<[MemWrite<Qcc_QubitResource>]>,
+                        [MemoryEffects<[MemRead<Qcc_QubitResource>,
+                                        MemWrite<Qcc_QubitResource>]>,
                          HLEP_InHaloedFunction]> {
-    let summary = "Scales the linear fibres of a value by exp(i*alpha), a "
-                  "purely imaginary exponent.";
+    let summary = "Multiplies the quantum state by exp(i*alpha).";
     let description = [{
-        Within `LinearHalo`-attributed functions, homogeneously multiplies
-        every fibre of a value by `exp(i * alpha)` for real `alpha`.
+        Multiplies the amplitude of the current world by `exp(i * alpha)` for
+        real `alpha`. The op acts on nothing but the quantum state.
 
-        Example:
+        At the top level of a `hlep.halo` function this is a global phase. It
+        becomes a relative phase where the op is reached only on some
+        branches, e.g. in an `scf.if` on a delinearized value inside a
+        `hlep.lin` body, which is how controlled phases are expressed (also
+        after inlining a function containing a global phase there).
+
+        Example (a phase flip of the basis states marked by `%cond`):
         ```
-        hlep.add_phase %alpha, %t : (f64, T) -> T
+        scf.if %cond {
+            %pi = arith.constant 3.141592653589793 : f64
+            hlep.add_phase %pi : f64
+        }
         ```
 
-        The verifier checks that the operand and result types match.
+        The phase multiplies (rather than overwrites) the quantum state, so the
+        op both reads and writes it. This keeps two phases from being merged
+        by CSE, a phase from being erased as dead or treated as a dead store,
+        and a phase from being hoisted out of a loop.
 
-        The op is not `Pure`: its result carries the same value as its
-        input, and the phase lives in the quantum state, which the op writes.
-        Otherwise two phases on the same (delinearized, hence non-linear)
-        value would be merged by CSE, and a phase whose result is unused
-        would be erased as dead.
-
+        TODO: Phases commute with all quantum operations, so ordering them
+        against those via the qubit resource is overly conservative.
         TODO: consider allowing other types for angles.
     }];
 
-    let arguments = (ins F64:$alpha, AnyType:$input);
-    let results = (outs AnyType:$result);
+    let arguments = (ins F64:$alpha);
 
-    let assemblyFormat = [{
-        $alpha `,` $input attr-dict `:`
-        `(` type($alpha) `,` type($input) `)` `->` type($result)
-    }];
-    let hasVerifier = 1;
+    let assemblyFormat = "$alpha attr-dict `:` type($alpha)";
 }
 
 def LinOp : HLEPOp<"lin", [SingleBlock, RecursiveMemoryEffects,
@@ -265,23 +268,6 @@ def ConstantOp : HLEPOp<"constant", [Pure, ConstantLike,
 
     let hasCustomAssemblyFormat = 1;
     let hasFolder = 1;
-}
-
-def UnitValueOp : HLEPOp<"unit_value", [Pure]> {
-    let summary = "Constructs the unique value of !hlep.unit.";
-    let description = [{
-        Creates a `!hlep.unit` value.
-
-        Example:
-        ```
-        %phase = hlep.unit_value : !hlep.unit
-        ```
-    }];
-
-    let arguments = (ins);
-    let results = (outs UnitType:$result);
-
-    let assemblyFormat = "attr-dict `:` type($result)";
 }
 
 #endif // INCLUDE_QCC_DIALECT_HLEP_IR_HLEPOPS_TD_

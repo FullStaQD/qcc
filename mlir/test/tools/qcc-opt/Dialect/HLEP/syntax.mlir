@@ -2,19 +2,12 @@
 
 // Round-trip smoke test for the HLEP dialect ops/types/attrs.
 
-func.func @add_phase(%alpha: f64, %t: !hlep.lin<i1>) -> !hlep.lin<i1> attributes { hlep.halo = #hlep.halo } {
-    %0 = hlep.add_phase %alpha, %t : (f64, !hlep.lin<i1>) -> !hlep.lin<i1>
-    return %0 : !hlep.lin<i1>
+func.func @add_phase(%alpha: f64) attributes { hlep.halo = #hlep.halo } {
+    hlep.add_phase %alpha : f64
+    return
 }
 // CHECK-LABEL: func.func @add_phase
-// CHECK: hlep.add_phase
-
-func.func @unit_value() -> !hlep.unit {
-    %0 = hlep.unit_value : !hlep.unit
-    return %0 : !hlep.unit
-}
-// CHECK-LABEL: func.func @unit_value
-// CHECK: hlep.unit_value
+// CHECK: hlep.add_phase %{{.*}} : f64
 
 func.func @base_change(%q: !hlep.lin<i1>) -> !hlep.lin<!hlep.x<1>> attributes { hlep.halo = #hlep.halo } {
     %0 = hlep.base_change %q : !hlep.lin<i1> -> !hlep.lin<!hlep.x<1>>
@@ -82,17 +75,17 @@ func.func @lin_op_with_auxiliary_result(%q: !hlep.lin<i1>) -> i1 attributes { hl
 // CHECK: hlep.lin (%{{.*}} : i1 from %{{.*}} : !hlep.lin<i1>) -> (i1)
 // CHECK: hlep.output () carrying (%{{.*}} : i1)
 
-func.func @lin_op_no_operands(%phase: !hlep.unit) -> (i1, !hlep.unit) attributes { hlep.halo = #hlep.halo } {
+func.func @lin_op_no_operands() -> i1 attributes { hlep.halo = #hlep.halo } {
     %0 = hlep.lin () -> (i1) {
         %v = arith.constant true
         hlep.output () carrying (%v : i1)
     }
-    return %0, %phase : i1, !hlep.unit
+    return %0 : i1
 }
 // CHECK-LABEL: func.func @lin_op_no_operands
 // CHECK: hlep.lin () -> (i1)
 // CHECK: hlep.output () carrying (%{{.*}} : i1)
 
-func.func private @haloed(%phase: !hlep.unit) -> !hlep.unit attributes { hlep.halo = #hlep.halo }
+func.func private @haloed(%q: !hlep.lin<i1>) -> !hlep.lin<i1> attributes { hlep.halo = #hlep.halo }
 // CHECK-LABEL: func.func private @haloed
 // CHECK-SAME: hlep.halo

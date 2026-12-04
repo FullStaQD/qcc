@@ -2,10 +2,10 @@
 
 // Ops that are only legal within a `hlep.halo`-attributed function.
 
-func.func @add_phase_outside_halo(%alpha: f64, %t: !hlep.lin<i1>) -> !hlep.lin<i1> {
+func.func @add_phase_outside_halo(%alpha: f64) {
     // expected-error @below {{expected to be nested within a 'hlep.halo'-attributed function}}
-    %0 = hlep.add_phase %alpha, %t : (f64, !hlep.lin<i1>) -> !hlep.lin<i1>
-    return %0 : !hlep.lin<i1>
+    hlep.add_phase %alpha : f64
+    return
 }
 
 // -----

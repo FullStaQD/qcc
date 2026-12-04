@@ -5,7 +5,7 @@
 // CHECK-LABEL: func.func @coin_flips_in_loop
 // CHECK:         scf.for
 // CHECK-NEXT:      hlep.lin () -> (i1)
-func.func @coin_flips_in_loop(%u : !hlep.unit) -> i1 attributes { hlep.halo } {
+func.func @coin_flips_in_loop() -> i1 attributes { hlep.halo } {
     %c0 = arith.constant 0 : index
     %c1 = arith.constant 1 : index
     %c10 = arith.constant 10 : index
@@ -33,7 +33,7 @@ func.func @coin_flips_in_loop(%u : !hlep.unit) -> i1 attributes { hlep.halo } {
 // CHECK-LABEL: func.func @pure_lin_in_loop
 // CHECK:         hlep.lin () -> (i1)
 // CHECK:         scf.for
-func.func @pure_lin_in_loop(%u : !hlep.unit, %a : i1) -> i1 attributes { hlep.halo } {
+func.func @pure_lin_in_loop(%a : i1) -> i1 attributes { hlep.halo } {
     %c0 = arith.constant 0 : index
     %c1 = arith.constant 1 : index
     %c10 = arith.constant 10 : index
@@ -47,4 +47,19 @@ func.func @pure_lin_in_loop(%u : !hlep.unit, %a : i1) -> i1 attributes { hlep.ha
         scf.yield %next : i1
     }
     return %parity : i1
+}
+
+// Ten phases in a loop stay ten phases.
+
+// CHECK-LABEL: func.func @phases_in_loop
+// CHECK:         scf.for
+// CHECK-NEXT:      hlep.add_phase
+func.func @phases_in_loop(%alpha : f64) attributes { hlep.halo } {
+    %c0 = arith.constant 0 : index
+    %c1 = arith.constant 1 : index
+    %c10 = arith.constant 10 : index
+    scf.for %i = %c0 to %c10 step %c1 {
+        hlep.add_phase %alpha : f64
+    }
+    return
 }
