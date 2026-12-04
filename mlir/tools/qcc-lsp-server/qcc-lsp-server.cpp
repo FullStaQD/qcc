@@ -7,15 +7,18 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "qcc/Config/Config.h"
 #include "qcc/RegisterAllDialects.h"
 
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/InitAllDialects.h"
 #include "mlir/Tools/mlir-lsp-server/MlirLspServerMain.h"
 
+#if QCC_INCLUDE_TESTS
 namespace qcc::test {
 void registerTestDialect(mlir::DialectRegistry& registry);
 } // namespace qcc::test
+#endif
 
 int main(int argc, char** argv) {
   mlir::DialectRegistry registry;
@@ -25,7 +28,9 @@ int main(int argc, char** argv) {
 
   // Register our dialects.
   qcc::registerAllDialects(registry);
+#if QCC_INCLUDE_TESTS
   qcc::test::registerTestDialect(registry);
+#endif
 
   return mlir::succeeded(mlir::MlirLspServerMain(argc, argv, registry)) ? 0 : 1;
 }
