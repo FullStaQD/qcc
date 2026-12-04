@@ -458,35 +458,11 @@ void RecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, Arr
 }
 
 LogicalResult RecodeOp::canonicalize(RecodeOp op, PatternRewriter& rewriter) {
-  // Chain values are affine, so the preceding recode has no other user.
-  auto previous = op.getChainIn().getDefiningOp<RecodeOp>();
-  if (!previous) {
-    return failure();
-  }
-  Value chainIn = previous.getChainIn();
-  if (chainIn.getType() == op.getType()) {
-    rewriter.replaceOp(op, chainIn);
-  } else {
-    rewriter.replaceOpWithNewOp<RecodeOp>(op, op.getType(), chainIn);
-  }
-  rewriter.eraseOp(previous);
-  return success();
+  return canonicalizeActivationChange<RecodeOp, DecodeOp>(op, rewriter);
 }
 
 LogicalResult RecodeOp::verify() {
-  const IonChainType in = getChainIn().getType();
-  const IonChainType out = getChainOut().getType();
-
-  if (in.getTrap() != out.getTrap()) {
-    return emitOpError() << "operand and result must belong to the same trap";
-  }
-  if (in.getIons() != out.getIons()) {
-    return emitOpError() << "operand and result must hold the same ions in the same order";
-  }
-  if (in == out) {
-    return emitOpError() << "expected at least one activation to change";
-  }
-  return success();
+  return verifyActivationChange(*this, getChainIn().getType(), getChainOut().getType(), /*activate=*/false);
 }
 
 void DecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
