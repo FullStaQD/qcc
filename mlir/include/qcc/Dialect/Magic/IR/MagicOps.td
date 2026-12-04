@@ -261,6 +261,19 @@ def Magic_RecodeOp : Magic_IonActivationOp<"recode"> {
     }];
 }
 
+def Magic_DecodeOp : Magic_IonActivationOp<"decode"> {
+  let summary = "switches ions on";
+  let description = [{
+        Switches one or more ions of the chain on. Which ions follows from the types: operand and result hold the same
+        ions in the same order, and every ion whose activation differs goes from inactive to active. Zero duration.
+
+        Example (ion 0 becomes active):
+        ```mlir
+        %c1 = magic.decode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
+        ```
+    }];
+}
+
 def Magic_ShuttleOp : Magic_Op<"shuttle", [Magic_Native]> {
   let summary = "moves the front ion of one trap to the front of another";
   let description = [{

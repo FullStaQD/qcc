@@ -378,8 +378,41 @@ OpFoldResult DelayOp::fold(FoldAdaptor /*adaptor*/) {
 }
 
 //===----------------------------------------------------------------------===//
-// RecodeOp
+// RecodeOp and DecodeOp
 //===----------------------------------------------------------------------===//
+
+/// The ids of the ions whose activation differs between `from` and `to`, in position order. Both hold the same ions in
+/// the same order.
+static SmallVector<int64_t> getChangedIons(IonChainType from, IonChainType to) {
+  SmallVector<int64_t> changed;
+  for (const auto& [before, after] : llvm::zip_equal(from.getSlots(), to.getSlots())) {
+    if (before.active != after.active) {
+      changed.push_back(before.ion);
+    }
+  }
+  return changed;
+}
+
+/// Verifies a recode (`activate` false) or decode (`activate` true) from `in` to `out`.
+static LogicalResult verifyActivationChange(Operation* op, IonChainType in, IonChainType out, bool activate) {
+  if (in.getTrap() != out.getTrap()) {
+    return op->emitOpError() << "operand and result must belong to the same trap";
+  }
+  if (in.getIons() != out.getIons()) {
+    return op->emitOpError() << "operand and result must hold the same ions in the same order";
+  }
+  const SmallVector<int64_t> changed = getChangedIons(in, out);
+  if (changed.empty()) {
+    return op->emitOpError() << "expected at least one activation to change";
+  }
+  for (const int64_t ion : changed) {
+    if (out.isActive(ion) != activate) {
+      return op->emitOpError() << "can only switch ions " << (activate ? "on" : "off") << ", but switches ion " << ion
+                               << " " << (activate ? "off" : "on");
+    }
+  }
+  return success();
+}
 
 void RecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
   build(builder, state, cast<IonChainType>(chain.getType()).withToggled(ions), chain);
@@ -415,6 +448,16 @@ LogicalResult RecodeOp::verify() {
     return emitOpError() << "expected at least one activation to change";
   }
   return success();
+}
+
+void DecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
+  build(builder, state, cast<IonChainType>(chain.getType()).withToggled(ions), chain);
+}
+
+LogicalResult DecodeOp::canonicalize(DecodeOp /*op*/, PatternRewriter& /*rewriter*/) { return failure(); }
+
+LogicalResult DecodeOp::verify() {
+  return verifyActivationChange(*this, getChainIn().getType(), getChainOut().getType(), /*activate=*/true);
 }
 
 //===----------------------------------------------------------------------===//
