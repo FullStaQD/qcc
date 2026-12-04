@@ -79,7 +79,7 @@ def MagicShuttleInterTrapZZ : Pass<"magic-shuttle-inter-trap-zz", "mlir::func::F
       little capacity) it uses the swap-and-shuttle variant towards a trap with a free slot. It fails if both traps
       are full.
 
-      An inactive ion of the `active_zz` pair is recoded before the shuttles and back after them.
+      An inactive ion of the `active_zz` pair is decoded before the shuttles and recoded after them.
   }];
 
   let dependentDialects = ["qcc::magic::MagicDialect"];
