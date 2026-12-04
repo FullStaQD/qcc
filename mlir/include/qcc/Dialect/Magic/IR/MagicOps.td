@@ -229,18 +229,8 @@ def Magic_DelayOp : Magic_SameChainOp<"delay", [Magic_Native]> {
   let hasFolder = 1;
 }
 
-def Magic_RecodeOp : Magic_Op<"recode", [Magic_Native]> {
-  let summary = "toggles ions between active and inactive";
-  let description = [{
-        Toggles the activation of one or more ions of the chain. Which ions follows from the types: operand and result
-        hold the same ions in the same order and differ in at least one activation. Zero duration.
-
-        Example (ion 0 becomes active):
-        ```mlir
-        %c1 = magic.recode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
-        ```
-    }];
-
+// Toggles ions of one chain between active and inactive. Which ions follows from the types.
+class Magic_IonActivationOp<string mnemonic> : Magic_Op<mnemonic, [Magic_Native]> {
   let arguments = (ins Magic_IonChainType:$chain_in);
   let results = (outs Magic_IonChainType:$chain_out);
 
@@ -256,6 +246,19 @@ def Magic_RecodeOp : Magic_Op<"recode", [Magic_Native]> {
     // Toggles the activation of the ions `ions` (ids) of `chain`.
     OpBuilder<(ins "::mlir::Value":$chain, "::llvm::ArrayRef<int64_t>":$ions)>
   ];
+}
+
+def Magic_RecodeOp : Magic_IonActivationOp<"recode"> {
+  let summary = "toggles ions between active and inactive";
+  let description = [{
+        Toggles the activation of one or more ions of the chain. Which ions follows from the types: operand and result
+        hold the same ions in the same order and differ in at least one activation. Zero duration.
+
+        Example (ion 0 becomes active):
+        ```mlir
+        %c1 = magic.recode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
+        ```
+    }];
 }
 
 def Magic_ShuttleOp : Magic_Op<"shuttle", [Magic_Native]> {
