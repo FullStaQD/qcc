@@ -6,7 +6,6 @@ target_link_libraries(
           MLIRSupport
           # Dialects
           QCCRegisterAllDialects
-          QCCTestDialect
           # `mlir/Conversion/Passes.h` transitively pulls in openmp stuff. GCC at -O0 emits those unused symbols into
           # object files which then cause unknown symbols errors during linking if we do not add the openmp dialect
           # library.
@@ -38,3 +37,7 @@ target_link_libraries(
           QCCAffineRaise
           # Extensions/Interfaces
           MLIRTransformUtils)
+
+if(QCC_INCLUDE_TESTS)
+  target_link_libraries(qcc-opt PRIVATE QCCTestDialect)
+endif()

@@ -40,19 +40,23 @@ option(QCC_ENABLE_HISEPQ "Build the HiSEP-Q target" OFF)
 
 include(mlir/cmake/SetupMLIR.cmake)
 
+# Like MLIR_INCLUDE_TESTS, this also decides whether tools like qcc-opt register the test dialect.
+option(QCC_INCLUDE_TESTS "Generate build targets for the qcc tests" ON)
+
 # The unit tests use LLVM's gtest (`llvm_gtest`). LLVM build trees provide it, LLVM installs only if LLVM was configured
-# with LLVM_INSTALL_GTEST=ON.
+# with LLVM_INSTALL_GTEST=ON. Lit runs them, so they also need QCC_INCLUDE_TESTS.
 if(TARGET llvm_gtest)
   set(QCC_INCLUDE_UNITTESTS_DEFAULT ON)
 else()
   set(QCC_INCLUDE_UNITTESTS_DEFAULT OFF)
 endif()
-option(QCC_INCLUDE_UNITTESTS "Generate build targets for the unit tests (requires llvm_gtest)"
-       ${QCC_INCLUDE_UNITTESTS_DEFAULT})
+include(CMakeDependentOption)
+cmake_dependent_option(QCC_INCLUDE_UNITTESTS "Generate build targets for the unit tests (requires llvm_gtest)"
+                       ${QCC_INCLUDE_UNITTESTS_DEFAULT} "QCC_INCLUDE_TESTS" OFF)
 if(QCC_INCLUDE_UNITTESTS AND NOT TARGET llvm_gtest)
   message(FATAL_ERROR "QCC_INCLUDE_UNITTESTS requires llvm_gtest, which this LLVM does not provide. "
                       "Use an LLVM configured with -DLLVM_INSTALL_GTEST=ON or set -DQCC_INCLUDE_UNITTESTS=OFF.")
-elseif(NOT TARGET llvm_gtest)
+elseif(QCC_INCLUDE_TESTS AND NOT TARGET llvm_gtest)
   message(WARNING "gtest not found, unittests will not be available")
 endif()
 
@@ -69,8 +73,10 @@ if(QCC_INCLUDE_UNITTESTS)
   add_subdirectory(mlir/unittests)
 endif()
 
-enable_testing()
-add_subdirectory(mlir/test)
+if(QCC_INCLUDE_TESTS)
+  enable_testing()
+  add_subdirectory(mlir/test)
+endif()
 
 # Use `cmake --install <build> --component qcc --strip --prefix <dir>` to install qcc.
 install(
