@@ -1,0 +1,20 @@
+# `magic-runner` rejects a statement that finds its ion in the wrong state. The exporter cannot write such a program,
+# so the test brings its own.
+
+# RUN: split-file %s %t
+# RUN: not magic-runner --file %t/decode.txt --device %t/device.mlir 2>&1 | FileCheck %s --check-prefix=DECODE
+
+# Every ion starts active. The line number counts within the program.
+# DECODE: magic-runner: error: program:6: 'decode q[0]': the ion is already active
+
+#--- device.mlir
+#trap = #magic.trap<capacity = 1, couplings = [dense<0.0> : tensor<1x1xf64>]>
+
+module attributes {qcc.device = #magic.device<name = "one-trap", time_unit_ns = 1000, traps = [#trap]>} {}
+#--- decode.txt
+//     capacities (1),
+//     occupancies (1),
+//     ion-bit map [0],
+creg c[1];
+qreg q[1];
+decode q[0];
