@@ -414,6 +414,45 @@ static LogicalResult verifyActivationChange(Operation* op, IonChainType in, IonC
   return success();
 }
 
+/// Canonicalizes `op` if its operand comes from an `OpTy` or an `OppositeTy` (R3).
+template <typename OpTy, typename OppositeTy>
+static LogicalResult canonicalizeActivationChange(OpTy op, PatternRewriter& rewriter) {
+  // Chain values are affine, so the preceding op has no other user.
+  Operation* previous = op.getChainIn().getDefiningOp();
+  if (auto same = dyn_cast_or_null<OpTy>(previous)) {
+    // The verifier makes the two ion sets disjoint, so one op changes both.
+    rewriter.replaceOpWithNewOp<OpTy>(op, op.getType(), same.getChainIn());
+    rewriter.eraseOp(same);
+    return success();
+  }
+  auto opposite = dyn_cast_or_null<OppositeTy>(previous);
+  if (!opposite) {
+    return failure();
+  }
+
+  // The ions both change cancel; each op keeps its other ions.
+  const SmallVector<int64_t> first = getChangedIons(opposite.getChainIn().getType(), opposite.getType());
+  const SmallVector<int64_t> second = getChangedIons(op.getChainIn().getType(), op.getType());
+  const SmallVector<int64_t> firstOnly =
+      llvm::filter_to_vector(first, [&](int64_t ion) { return !llvm::is_contained(second, ion); });
+  const SmallVector<int64_t> secondOnly =
+      llvm::filter_to_vector(second, [&](int64_t ion) { return !llvm::is_contained(first, ion); });
+  if (firstOnly.size() == first.size()) {
+    return failure();
+  }
+
+  Value chain = opposite.getChainIn();
+  if (!firstOnly.empty()) {
+    chain = OppositeTy::create(rewriter, opposite.getLoc(), chain, firstOnly);
+  }
+  if (!secondOnly.empty()) {
+    chain = OpTy::create(rewriter, op.getLoc(), chain, secondOnly);
+  }
+  rewriter.replaceOp(op, chain);
+  rewriter.eraseOp(opposite);
+  return success();
+}
+
 void RecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
   build(builder, state, cast<IonChainType>(chain.getType()).withToggled(ions), chain);
 }
@@ -454,7 +493,9 @@ void DecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, Arr
   build(builder, state, cast<IonChainType>(chain.getType()).withToggled(ions), chain);
 }
 
-LogicalResult DecodeOp::canonicalize(DecodeOp /*op*/, PatternRewriter& /*rewriter*/) { return failure(); }
+LogicalResult DecodeOp::canonicalize(DecodeOp op, PatternRewriter& rewriter) {
+  return canonicalizeActivationChange<DecodeOp, RecodeOp>(op, rewriter);
+}
 
 LogicalResult DecodeOp::verify() {
   return verifyActivationChange(*this, getChainIn().getType(), getChainOut().getType(), /*activate=*/true);

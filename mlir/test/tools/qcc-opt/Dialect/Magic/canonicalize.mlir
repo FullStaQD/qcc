@@ -4,13 +4,13 @@
 !c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
 !c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
 
-// Two recodes toggling the same ions cancel, a zero delay vanishes: nothing is left between init and mzd.
+// A recode and a decode of the same ions cancel, a zero delay vanishes: nothing is left between init and mzd.
 // CHECK-LABEL: func.func @recode_pair_cancels
 func.func @recode_pair_cancels() {
   %c0 = magic.init : !c
   %c1 = magic.recode %c0 : !c -> !c01
   %c2 = magic.delay %c1 {ticks = 0} : !c01
-  %c3 = magic.recode %c2 : !c01 -> !c
+  %c3 = magic.decode %c2 : !c01 -> !c
   %m0, %m1, %m2 = magic.mzd %c3 : !c -> i1, i1, i1
   qcc.record_int %m0 : i1
   qcc.record_int %m1 : i1
@@ -27,12 +27,12 @@ func.func @recode_pair_cancels() {
 !c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
 !c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
 
-// Two recodes toggling different ions combine into one.
+// A recode and a decode cancel on their common ion: only the recode of ion 0 is left.
 // CHECK-LABEL: func.func @recode_pair_combines
 func.func @recode_pair_combines() {
   %c0 = magic.init : !c
   %c1 = magic.recode %c0 : !c -> !c01
-  %c2 = magic.recode %c1 : !c01 -> !c0
+  %c2 = magic.decode %c1 : !c01 -> !c0
   %c3 = magic.delay %c2 {ticks = 5} : !c0
   %m0, %m1, %m2 = magic.mzd %c3 : !c0 -> i1, i1, i1
   qcc.record_int %m0 : i1
@@ -45,6 +45,95 @@ func.func @recode_pair_combines() {
 // CHECK-NEXT: %[[C1:.*]] = magic.recode %[[C0]] : !chain -> !chain1
 // CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]] {ticks = 5 : i64} : !chain1
 // CHECK-NEXT: magic.mzd %[[C2]]
+
+// -----
+
+!c = !magic.ion_chain<0, [0:1, 1:1, 2:1]>
+!c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
+!c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
+
+// Two decodes combine into one; the delay keeps them apart from the recode.
+// CHECK-LABEL: func.func @decode_pair_combines
+func.func @decode_pair_combines() {
+  %c0 = magic.init : !c
+  %c1 = magic.recode %c0 : !c -> !c01
+  %c2 = magic.delay %c1 {ticks = 5} : !c01
+  %c3 = magic.decode %c2 : !c01 -> !c0
+  %c4 = magic.decode %c3 : !c0 -> !c
+  %m0, %m1, %m2 = magic.mzd %c4 : !c -> i1, i1, i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  return
+}
+
+// CHECK:      %[[C0:.*]] = magic.init : !chain
+// CHECK-NEXT: %[[C1:.*]] = magic.recode %[[C0]] : !chain -> !chain1
+// CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]] {ticks = 5 : i64} : !chain1
+// CHECK-NEXT: %[[C3:.*]] = magic.decode %[[C2]] : !chain1 -> !chain
+// CHECK-NEXT: magic.mzd %[[C3]]
+
+// -----
+
+!c = !magic.ion_chain<0, [0:1, 1:1, 2:1]>
+!c2 = !magic.ion_chain<0, [0:1, 1:1, 2:0]>
+!c012 = !magic.ion_chain<0, [0:0, 1:0, 2:0]>
+!c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
+
+// A recode and a decode cancel on their common ion and keep their other ions, in order; the delay keeps the first
+// recode apart.
+// CHECK:       !chain1 = !magic.ion_chain<0, [0:1, 1:1, 2:0]>
+// CHECK-NEXT:  !chain2 = !magic.ion_chain<0, [0:0, 1:1, 2:0]>
+// CHECK-NEXT:  !chain3 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
+// CHECK-LABEL: func.func @recode_decode_partly_cancel
+func.func @recode_decode_partly_cancel() {
+  %c0 = magic.init : !c
+  %c1 = magic.recode %c0 : !c -> !c2
+  %c2 = magic.delay %c1 {ticks = 5} : !c2
+  %c3 = magic.recode %c2 : !c2 -> !c012
+  %c4 = magic.decode %c3 : !c012 -> !c0
+  %m0, %m1, %m2 = magic.mzd %c4 : !c0 -> i1, i1, i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  return
+}
+
+// CHECK:      %[[C0:.*]] = magic.init : !chain
+// CHECK-NEXT: %[[C1:.*]] = magic.recode %[[C0]] : !chain -> !chain1
+// CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]] {ticks = 5 : i64} : !chain1
+// CHECK-NEXT: %[[C3:.*]] = magic.recode %[[C2]] : !chain1 -> !chain2
+// CHECK-NEXT: %[[C4:.*]] = magic.decode %[[C3]] : !chain2 -> !chain3
+// CHECK-NEXT: magic.mzd %[[C4]]
+
+// -----
+
+!c = !magic.ion_chain<0, [0:1, 1:1, 2:1]>
+!c2 = !magic.ion_chain<0, [0:1, 1:1, 2:0]>
+!c02 = !magic.ion_chain<0, [0:0, 1:1, 2:0]>
+!c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
+
+// A recode and a decode without a common ion stay as they are.
+// CHECK-LABEL: func.func @recode_decode_disjoint_kept
+func.func @recode_decode_disjoint_kept() {
+  %c0 = magic.init : !c
+  %c1 = magic.recode %c0 : !c -> !c2
+  %c2 = magic.delay %c1 {ticks = 5} : !c2
+  %c3 = magic.recode %c2 : !c2 -> !c02
+  %c4 = magic.decode %c3 : !c02 -> !c0
+  %m0, %m1, %m2 = magic.mzd %c4 : !c0 -> i1, i1, i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  return
+}
+
+// CHECK:      %[[C0:.*]] = magic.init : !chain
+// CHECK-NEXT: %[[C1:.*]] = magic.recode %[[C0]] : !chain -> !chain1
+// CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]] {ticks = 5 : i64} : !chain1
+// CHECK-NEXT: %[[C3:.*]] = magic.recode %[[C2]] : !chain1 -> !chain2
+// CHECK-NEXT: %[[C4:.*]] = magic.decode %[[C3]] : !chain2 -> !chain3
+// CHECK-NEXT: magic.mzd %[[C4]]
 
 // -----
 
