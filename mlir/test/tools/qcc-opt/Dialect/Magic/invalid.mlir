@@ -265,6 +265,15 @@ func.func @recode_changes_trap() {
   return
 }
 
+// -----
+
+func.func @decode_switches_off() {
+  %c0 = magic.init : !magic.ion_chain<0, [0:1, 1:1]>
+  // expected-error @+1 {{'magic.decode' op can only switch ions on, but switches ion 1 off}}
+  %c1 = magic.decode %c0 : !magic.ion_chain<0, [0:1, 1:1]> -> !magic.ion_chain<0, [0:1, 1:0]>
+  return
+}
+
 
 // -----
 
