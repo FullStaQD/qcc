@@ -1,0 +1,17 @@
+add_mlir_dialect_library(
+  QCCHLEPDialect
+  HLEPDialect.cpp
+  LinearityAwareOpInterfaceImpl.cpp
+  LinearityChecker.cpp
+  LINK_LIBS
+  PRIVATE
+  MLIRIR
+  MLIRSupport
+  MLIRSideEffectInterfaces
+  MLIRControlFlowInterfaces
+  MLIRFunctionInterfaces
+  MLIRInferTypeOpInterface
+  MLIRArithDialect
+  MLIRFuncDialect
+  MLIRSCFDialect
+  QCCQccDialect)

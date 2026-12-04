@@ -9,6 +9,8 @@
 
 #include "qcc/RegisterAllDialects.h"
 
+#include "qcc/Dialect/HLEP/IR/HLEP.h"
+#include "qcc/Dialect/HLEP/IR/LinearityAwareOpInterfaceImpl.h"
 #include "qcc/Dialect/Jasp/IR/Jasp.h"
 #include "qcc/Dialect/Magic/IR/Magic.h"
 #include "qcc/Dialect/OQ3/IR/OQ3.h"
@@ -80,8 +82,12 @@ void qcc::registerAllDialects(mlir::DialectRegistry& registry) {
                   mlir::tensor::TensorDialect, mlir::ub::UBDialect, mlir::vector::VectorDialect>();
 
   // Our dialects:
-  registry.insert<jasp::JaspDialect, qcc::magic::MagicDialect, qcc::oq3::OQ3Dialect, qcc::QccDialect,
-                  qcc::qcf::QCFDialect, qcc::qcirc::QCircDialect, qcc::qref::QRefDialect, qcc::qvec::QVecDialect>();
+  registry.insert<jasp::JaspDialect, qcc::hlep::HLEPDialect, qcc::magic::MagicDialect, qcc::oq3::OQ3Dialect,
+                  qcc::QccDialect, qcc::qcf::QCFDialect, qcc::qcirc::QCircDialect, qcc::qref::QRefDialect,
+                  qcc::qvec::QVecDialect>();
+
+  // External models our dialects attach to upstream ops:
+  qcc::hlep::registerLinearityAwareOpInterfaceExternalModels(registry);
 
   // The external models `mlir::registerAllDialects` registers for the upstream dialects above, except the sharding and
   // transform ones (their dialects are not registered). E.g. OneShotBufferize needs the bufferizable op interfaces.

@@ -27,6 +27,7 @@ add_mlir_library(
   MLIRTensorDialect
   MLIRUBDialect
   MLIRVectorDialect
+  QCCHLEPDialect
   QCCJaspDialect
   QCCMagicDialect
   QCCOQ3Dialect

@@ -49,6 +49,7 @@ int main(int argc, char** argv) {
   // Builtin passes:
   mlir::registerCanonicalizerPass();
   mlir::registerCSEPass();
+  mlir::registerLoopInvariantCodeMotionPass();
   mlir::registerArithToLLVMConversionPass();
   mlir::registerConvertControlFlowToLLVMPass();
   mlir::registerConvertVectorToLLVMPass();
