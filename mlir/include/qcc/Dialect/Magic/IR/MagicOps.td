@@ -229,7 +229,7 @@ def Magic_DelayOp : Magic_SameChainOp<"delay", [Magic_Native]> {
   let hasFolder = 1;
 }
 
-// Toggles ions of one chain between active and inactive. Which ions follows from the types.
+// Switches ions of one chain off (`recode`) or on (`decode`). Which ions follows from the types.
 class Magic_IonActivationOp<string mnemonic> : Magic_Op<mnemonic, [Magic_Native]> {
   let arguments = (ins Magic_IonChainType:$chain_in);
   let results = (outs Magic_IonChainType:$chain_out);
@@ -239,24 +239,26 @@ class Magic_IonActivationOp<string mnemonic> : Magic_Op<mnemonic, [Magic_Native]
     }];
   let hasVerifier = 1;
 
-  // Two consecutive recodes become one, or none if they toggle the same ions.
+  // Merges with a directly preceding recode or decode: the same kind becomes one op, the opposite kind cancels the
+  // ions both change.
   let hasCanonicalizeMethod = 1;
 
   let builders = [
-    // Toggles the activation of the ions `ions` (ids) of `chain`.
+    // Toggles the activation of the ions `ions` (ids) of `chain`. An ion already in the target state fails the
+    // verifier.
     OpBuilder<(ins "::mlir::Value":$chain, "::llvm::ArrayRef<int64_t>":$ions)>
   ];
 }
 
 def Magic_RecodeOp : Magic_IonActivationOp<"recode"> {
-  let summary = "toggles ions between active and inactive";
+  let summary = "switches ions off";
   let description = [{
-        Toggles the activation of one or more ions of the chain. Which ions follows from the types: operand and result
-        hold the same ions in the same order and differ in at least one activation. Zero duration.
+        Switches one or more ions of the chain off. Which ions follows from the types: operand and result hold the same
+        ions in the same order, and every ion whose activation differs goes from active to inactive. Zero duration.
 
-        Example (ion 0 becomes active):
+        Example (ion 0 becomes inactive):
         ```mlir
-        %c1 = magic.recode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
+        %c1 = magic.recode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:1]> -> !magic.ion_chain<0, [2:1, 3:1, 0:0]>
         ```
     }];
 }

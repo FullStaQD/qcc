@@ -52,6 +52,32 @@ func.func @recode_pair_combines() {
 !c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
 !c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
 
+// Two recodes combine into one.
+// CHECK:       !chain1 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
+// CHECK-LABEL: func.func @recode_recode_combine
+func.func @recode_recode_combine() {
+  %c0 = magic.init : !c
+  %c1 = magic.recode %c0 : !c -> !c0
+  %c2 = magic.recode %c1 : !c0 -> !c01
+  %c3 = magic.delay %c2 {ticks = 5} : !c01
+  %m0, %m1, %m2 = magic.mzd %c3 : !c01 -> i1, i1, i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  return
+}
+
+// CHECK:      %[[C0:.*]] = magic.init : !chain
+// CHECK-NEXT: %[[C1:.*]] = magic.recode %[[C0]] : !chain -> !chain1
+// CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]] {ticks = 5 : i64} : !chain1
+// CHECK-NEXT: magic.mzd %[[C2]]
+
+// -----
+
+!c = !magic.ion_chain<0, [0:1, 1:1, 2:1]>
+!c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
+!c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
+
 // Two decodes combine into one; the delay keeps them apart from the recode.
 // CHECK-LABEL: func.func @decode_pair_combines
 func.func @decode_pair_combines() {
@@ -134,6 +160,35 @@ func.func @recode_decode_disjoint_kept() {
 // CHECK-NEXT: %[[C3:.*]] = magic.recode %[[C2]] : !chain1 -> !chain2
 // CHECK-NEXT: %[[C4:.*]] = magic.decode %[[C3]] : !chain2 -> !chain3
 // CHECK-NEXT: magic.mzd %[[C4]]
+
+// -----
+
+!c = !magic.ion_chain<0, [0:1, 1:1, 2:1]>
+!c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
+!c1 = !magic.ion_chain<0, [0:1, 1:0, 2:1]>
+
+// A decode and a recode cancel on their common ion: the decode keeps ion 0; the delay keeps the first recode apart.
+// CHECK:       !chain1 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
+// CHECK-NEXT:  !chain2 = !magic.ion_chain<0, [0:1, 1:0, 2:1]>
+// CHECK-LABEL: func.func @decode_recode_partly_cancel
+func.func @decode_recode_partly_cancel() {
+  %c0 = magic.init : !c
+  %c1 = magic.recode %c0 : !c -> !c01
+  %c2 = magic.delay %c1 {ticks = 5} : !c01
+  %c3 = magic.decode %c2 : !c01 -> !c
+  %c4 = magic.recode %c3 : !c -> !c1
+  %m0, %m1, %m2 = magic.mzd %c4 : !c1 -> i1, i1, i1
+  qcc.record_int %m0 : i1
+  qcc.record_int %m1 : i1
+  qcc.record_int %m2 : i1
+  return
+}
+
+// CHECK:      %[[C0:.*]] = magic.init : !chain
+// CHECK-NEXT: %[[C1:.*]] = magic.recode %[[C0]] : !chain -> !chain1
+// CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]] {ticks = 5 : i64} : !chain1
+// CHECK-NEXT: %[[C3:.*]] = magic.decode %[[C2]] : !chain1 -> !chain2
+// CHECK-NEXT: magic.mzd %[[C3]]
 
 // -----
 
