@@ -284,7 +284,6 @@ func.func @decode_switches_off() {
   return
 }
 
-
 // -----
 
 func.func @shuttle_two_ions() {
@@ -338,7 +337,6 @@ func.func @mzd_result_count() {
   %m = magic.mzd %c0 : !magic.ion_chain<0, [0:1, 1:1]> -> i1
   return
 }
-
 
 // -----
 
