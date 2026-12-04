@@ -189,8 +189,8 @@ def MagicPadTiming : Pass<"magic-pad-timing", "mlir::func::FuncOp"> {
   let description = [{
       Every trap has its own clock: the `delay` ticks spent on its chain since the program start. A `shuttle` is a sync
       point for its two traps, which must have spent the same time when it happens. Where they have not, the trap that
-      is behind gets the padding right before the shuttle. Padding means adding a `magic.delay`, possibly wrapped in a
-      recode sandwich to make sure no ions are active during the `magic.delay`.
+      is behind gets the padding right before the shuttle. Padding means adding a `magic.delay`, possibly between a
+      `magic.recode` and a `magic.decode` to make sure no ions are active during the `magic.delay`.
 
       Traps that take no part in a shuttle are left alone.
   }];
