@@ -90,8 +90,8 @@ def MagicCompileSwap : Pass<"magic-compile-swap", "mlir::func::FuncOp"> {
 
   let description = [{
       `swap(a, b)` becomes three CNOTs which are then further decomposed into `active_zz` and single qubit gates. If
-      some of the two participating ions are not already active a recode sandwich is applied to the whole decomposition
-      in order to enable the `active_zz` ops.
+      some of the two participating ions are not already active a decode/recode sandwich is applied to the whole
+      decomposition in order to enable the `active_zz` ops.
   }];
 
   let dependentDialects = ["qcc::magic::MagicDialect"];
