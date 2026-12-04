@@ -68,7 +68,7 @@ builtin.module @jasp_module {
 // CHECK-TXT-NEXT: rz({{-?[0-9.]+}}) q[0];
 // CHECK-TXT-NEXT: rx({{-?[0-9.]+}}) q[0];
 // CHECK-TXT-NEXT: rz({{-?[0-9.]+}}) q[0];
-// CHECK-TXT-NEXT: recode q[2];
+// CHECK-TXT-NEXT: decode q[2];
 // The format has no delay without qubits, so the wait of the empty trap is a comment.
 // CHECK-TXT-NEXT: // delay[[[T]]us] <empty trap 0>
 // CHECK-TXT-NEXT: shuttle(1,0) q[0];

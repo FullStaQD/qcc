@@ -98,7 +98,7 @@ def MagicCompileSwap : Pass<"magic-compile-swap", "mlir::func::FuncOp"> {
 }
 
 def MagicCompileActiveZZTrivially : Pass<"magic-compile-active-zz-trivially", "mlir::func::FuncOp"> {
-  let summary = "Lowers every `magic.active_zz` pair by pair to recodes and delays.";
+  let summary = "Lowers every `magic.active_zz` pair by pair to recodes, decodes and delays.";
 
   let description = [{
       For every nonzero entry `A_ij` (`i < j`, row-major order) of an `active_zz` synthesize the corresponding RZZ gate
@@ -107,7 +107,7 @@ def MagicCompileActiveZZTrivially : Pass<"magic-compile-active-zz-trivially", "m
       1. `recode` to ensure only the two relevant ions are active,
       2. if `A_ij > 0`: Do an X-flip on ion `i` (`sym_zxz(z = 0, x = pi)`)
       3. `delay` for `t = |A_ij| / J_ij` seconds, rounded to the nearest tick of the device's time unit,
-      4. Do the X-flip again if it was needed in step 2 and recode back.
+      4. Do the X-flip again if it was needed in step 2 and decode the other ions again.
 
       `J` is the device's coupling matrix for the number of ions present in the trap (active and inactive), indexed by
       the chain positions of the pair.

@@ -38,10 +38,10 @@ func.func @three_ions() {
 // CHECK-NEXT: %[[C2:.*]] = magic.sym_zxz %[[C1]] ions [0] {x = [3.1415926535897931], z = [0.000000e+00]} : !chain1
 // CHECK-NEXT: %[[C3:.*]] = magic.delay %[[C2]] {ticks = 1570796 : i64} : !chain1
 // CHECK-NEXT: %[[C4:.*]] = magic.sym_zxz %[[C3]] ions [0] {x = [3.1415926535897931], z = [0.000000e+00]} : !chain1
-// CHECK-NEXT: %[[C5:.*]] = magic.recode %[[C4]] : !chain1 -> !chain
+// CHECK-NEXT: %[[C5:.*]] = magic.decode %[[C4]] : !chain1 -> !chain
 // CHECK-NEXT: %[[C6:.*]] = magic.recode %[[C5]] : !chain -> !chain2
 // CHECK-NEXT: %[[C7:.*]] = magic.delay %[[C6]] {ticks = 3141593 : i64} : !chain2
-// CHECK-NEXT: %[[C8:.*]] = magic.recode %[[C7]] : !chain2 -> !chain
+// CHECK-NEXT: %[[C8:.*]] = magic.decode %[[C7]] : !chain2 -> !chain
 // CHECK-NEXT: magic.mzd %[[C8]]
 
 // -----
