@@ -16,18 +16,19 @@ target_link_libraries(
           MLIRArithTransforms
           MLIRFuncTransforms
           MLIRLinalgTransforms
+          MLIRSCFTransforms
           MLIRTensorTransforms
           MLIRBufferizationTransforms
-          QCCJaspToQC
+          QCCJaspToQRef
           MLIRFuncToLLVM
           MLIRVectorToLLVMPass
           QCCMagicTransforms
           QCCQCircTransforms
+          QCCQRefTransforms
           QCCQVecTransforms
           QCCQccTransforms
           QCCOQ3ToQRef
           QCCQRefToOQ3
-          QCCQCToQRef
           QCCQRefToQCirc
           QCCQCircToQRef
           QCCQCircToMagic

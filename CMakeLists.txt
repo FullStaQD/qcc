@@ -38,9 +38,6 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
 
 option(QCC_ENABLE_HISEPQ "Build the HiSEP-Q target" OFF)
 
-# ExternalDependencies MUST be included before SetupMLIR. `mqt-core` calls find_package(MLIR) internally. Setting up
-# MLIR here before they are done with the build would create conflicts.
-include(mlir/cmake/ExternalDependencies.cmake)
 include(mlir/cmake/SetupMLIR.cmake)
 
 # The unit tests use LLVM's gtest (`llvm_gtest`). LLVM build trees provide it, LLVM installs only if LLVM was configured

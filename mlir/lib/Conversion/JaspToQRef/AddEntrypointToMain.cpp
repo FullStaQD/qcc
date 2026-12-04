@@ -8,7 +8,7 @@
 // ===----------------------------------------------------------------------===//
 
 #include "qcc/Constants.h"
-#include "qcc/Conversion/JaspToQC/JaspToQC.h"
+#include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/Builders.h"
@@ -19,7 +19,7 @@
 namespace qcc {
 
 #define GEN_PASS_DEF_ADDENTRYPOINTTOMAIN
-#include "qcc/Conversion/JaspToQC/JaspToQC.h.inc"
+#include "qcc/Conversion/JaspToQRef/JaspToQRef.h.inc"
 
 using namespace mlir;
 

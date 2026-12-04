@@ -8,9 +8,9 @@
 // RUN: FileCheck --input-file=%t.mem --match-full-lines %s
 
 func.func @main() attributes { qcc.entry_point } {
-    %0 = qc.static 0 : !qc.qubit
-    qc.h %0 : !qc.qubit
-    %m = qc.measure %0 : !qc.qubit -> i1
+    %0 = qcc.static_ref [0] : !qcc.qubit_ref
+    qref.single h %0 : !qcc.qubit_ref
+    %m = qref.measure z %0 : !qcc.qubit_ref -> i1
     qcc.record_int %m : i1
     return
 }

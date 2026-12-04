@@ -14,9 +14,9 @@
 namespace qcc {
 
 #define GEN_PASS_DECL
-#include "qcc/Conversion/QCToQRef/QCToQRef.h.inc"
+#include "qcc/Dialect/QRef/Transforms/Passes.h.inc"
 
 #define GEN_PASS_REGISTRATION
-#include "qcc/Conversion/QCToQRef/QCToQRef.h.inc"
+#include "qcc/Dialect/QRef/Transforms/Passes.h.inc"
 
 } // namespace qcc

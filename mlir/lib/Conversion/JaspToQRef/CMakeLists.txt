@@ -1,14 +1,20 @@
 add_mlir_conversion_library(
-  QCCQCToQRef
-  ConvertQCToQRef.cpp
+  QCCJaspToQRef
+  AddEntrypointToMain.cpp
+  ConvertJaspToQRef.cpp
   LINK_LIBS
   PRIVATE
   # Dialects
+  MLIRArithDialect
   MLIRFuncDialect
-  MLIRQCDialect
+  MLIRSCFDialect
+  MLIRTensorDialect
+  QCCJaspDialect
   QCCQccDialect
   QCCQRefDialect
   # Conversion infra
+  MLIRFuncTransforms
+  MLIRSCFTransforms
   MLIRTransforms
   # Core MLIR
   MLIRIR

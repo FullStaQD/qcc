@@ -9,12 +9,14 @@
 
 #pragma once
 
-#include <mlir/Pass/Pass.h>
+#include "mlir/Pass/Pass.h" // IWYU pragma: keep
 
 namespace qcc {
+
 #define GEN_PASS_DECL
-#include "qcc/Conversion/JaspToQC/JaspToQC.h.inc"
+#include "qcc/Conversion/JaspToQRef/JaspToQRef.h.inc"
 
 #define GEN_PASS_REGISTRATION
-#include "qcc/Conversion/JaspToQC/JaspToQC.h.inc"
+#include "qcc/Conversion/JaspToQRef/JaspToQRef.h.inc"
+
 } // namespace qcc
