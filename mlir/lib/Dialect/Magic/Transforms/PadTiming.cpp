@@ -51,7 +51,7 @@ static void pad(OpBuilder& builder, TypedValue<IonChainType> chain, Ticks ticks)
 
   padded = delay;
   if (!active.empty()) {
-    padded = RecodeOp::create(builder, loc, padded, active);
+    padded = DecodeOp::create(builder, loc, padded, active);
   }
 
   chain.replaceAllUsesExcept(padded, first);
