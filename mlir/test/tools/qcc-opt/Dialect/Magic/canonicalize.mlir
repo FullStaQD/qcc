@@ -54,8 +54,8 @@ func.func @recode_pair_combines() {
 
 // Two recodes combine into one.
 // CHECK:       !chain1 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
-// CHECK-LABEL: func.func @recode_recode_combine
-func.func @recode_recode_combine() {
+// CHECK-LABEL: func.func @recode_recode_combines
+func.func @recode_recode_combines() {
   %c0 = magic.init : !c
   %c1 = magic.recode %c0 : !c -> !c0
   %c2 = magic.recode %c1 : !c0 -> !c01
