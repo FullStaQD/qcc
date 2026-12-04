@@ -27,7 +27,7 @@ module attributes {qcc.device = #magic.device<name = "two-trap-2x3", time_unit_n
     %a2 = magic.delay %a1 {ticks = 2491} : !a
     %b1 = magic.recode %b0 : !b -> !bOff
     %b2 = magic.delay %b1 {ticks = 2491} : !bOff
-    %b3 = magic.recode %b2 : !bOff -> !b
+    %b3 = magic.decode %b2 : !bOff -> !b
     %a3, %b4 = magic.shuttle %a2, %b3 : !a, !b -> !as, !bs
     %b5 = magic.sym_zxz %b4 ions [2] {z = [1.0], x = [3.141592653589793]} : !bs
     %m0, %m2 = magic.mzd %b5 : !bs -> i1, i1
@@ -73,7 +73,7 @@ module attributes {qcc.device = #magic.device<name = "two-trap-2x3", time_unit_n
 // CHECK-NEXT: delay[1245.5us] q[0],q[1];
 // CHECK-NEXT: recode q[2];
 // CHECK-NEXT: delay[1245.5us] q[2];
-// CHECK-NEXT: recode q[2];
+// CHECK-NEXT: decode q[2];
 // CHECK-NEXT: shuttle(0,1) q[0];
 // CHECK-NEXT: rz(1) q[2];
 // CHECK-NEXT: rx(3.141592653589793) q[2];

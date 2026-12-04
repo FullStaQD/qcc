@@ -78,8 +78,8 @@ func.func @swap_in_other_trap() {
 !ai = !magic.ion_chain<0, [0:0, 1:1]>
 !bi = !magic.ion_chain<1, [2:1, 3:0]>
 
-// The coupling needs active ions: ion 3 and the front ion 0, which carries ion 1 over, are recoded around the
-// shuttles.
+// The coupling needs active ions: ion 3 and the front ion 0, which carries ion 1 over, are decoded before the
+// shuttles and recoded after them.
 // CHECK:       !chain = !magic.ion_chain<0, [0:1, 1:1]>
 // CHECK:       !chain1 = !magic.ion_chain<1, [2:1, 3:1]>
 // CHECK:       !chain2 = !magic.ion_chain<0, [0:0, 1:1]>
@@ -98,8 +98,8 @@ func.func @inactive_ions() {
 // CHECK:      %[[A1:.*]] = magic.recode %{{.*}} : !chain -> !chain2
 // CHECK-NEXT: %[[B1:.*]] = magic.recode %{{.*}} : !chain1 -> !chain3
 // CHECK-NEXT: %[[A2:.*]] = magic.swap %[[A1]] ions [0, 1] : !chain2
-// CHECK-NEXT: %[[A3:.*]] = magic.recode %[[A2]] : !chain2 -> !chain
-// CHECK-NEXT: %[[B3:.*]] = magic.recode %[[B1]] : !chain3 -> !chain1
+// CHECK-NEXT: %[[A3:.*]] = magic.decode %[[A2]] : !chain2 -> !chain
+// CHECK-NEXT: %[[B3:.*]] = magic.decode %[[B1]] : !chain3 -> !chain1
 // CHECK-NEXT: %[[A4:.*]], %[[B4:.*]] = magic.shuttle %[[A3]], %[[B3]]
 // CHECK-NEXT: %[[B5:.*]] = magic.active_zz %[[B4]] {angles = dense<{{\[\[}}0.000000e+00, 0.000000e+00, -5.000000e-01], [0.000000e+00, 0.000000e+00, 0.000000e+00], [-5.000000e-01, 0.000000e+00, 0.000000e+00]]> : tensor<3x3xf64>}
 // CHECK-NEXT: %[[B6:.*]], %[[A6:.*]] = magic.shuttle %[[B5]], %[[A4]]

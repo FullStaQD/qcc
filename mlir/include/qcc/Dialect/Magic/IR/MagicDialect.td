@@ -22,8 +22,8 @@ def Magic_Dialect : Dialect {
     let description = [{
         The MAGIC (Magnetic Gradient Induced Coupling) architecture consists of ion traps ("chains"), each holding a
         line of ions. The only two-qubit interaction is a permanent ZZ coupling that acts between all *active* ions of
-        one trap while the trap waits (`magic.delay`). Everything else is single-ion rotations, toggling ions between
-        active and inactive (`magic.recode`), moving ions between traps (`magic.shuttle`) and a final destructive
+        one trap while the trap waits (`magic.delay`). Everything else is single-ion rotations, switching ions off and
+        on (`magic.recode`, `magic.decode`), moving ions between traps (`magic.shuttle`) and a final destructive
         measurement (`magic.mzd`). The device data (capacities, coupling strengths, time unit) lives in the dialect's
         own `#magic.device` attribute, which the module carries as `qcc.device`.
 
