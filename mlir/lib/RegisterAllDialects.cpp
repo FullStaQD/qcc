@@ -19,6 +19,7 @@
 #include "qcc/Dialect/QRef/IR/QRef.h"
 #include "qcc/Dialect/QVec/IR/QVec.h"
 #include "qcc/Dialect/Qcc/IR/Qcc.h"
+#include "qcc/Dialect/SC/IR/SC.h"
 
 #include "mlir/Dialect/Affine/IR/AffineOps.h"
 #include "mlir/Dialect/Affine/IR/ValueBoundsOpInterfaceImpl.h"
@@ -84,7 +85,7 @@ void qcc::registerAllDialects(mlir::DialectRegistry& registry) {
   // Our dialects:
   registry.insert<jasp::JaspDialect, qcc::hlep::HLEPDialect, qcc::magic::MagicDialect, qcc::oq3::OQ3Dialect,
                   qcc::QccDialect, qcc::qcf::QCFDialect, qcc::qcirc::QCircDialect, qcc::qref::QRefDialect,
-                  qcc::qvec::QVecDialect>();
+                  qcc::qvec::QVecDialect, qcc::sc::SCDialect>();
 
   // External models our dialects attach to upstream ops:
   qcc::hlep::registerLinearityAwareOpInterfaceExternalModels(registry);

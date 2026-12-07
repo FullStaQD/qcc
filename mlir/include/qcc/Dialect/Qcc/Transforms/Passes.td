@@ -32,7 +32,7 @@ def QccAttachDevice : Pass<"qcc-attach-device", "mlir::ModuleOp"> {
     Option<"file", "file", "std::string", /*default=*/"\"\"", "Path of the device file.">
   ];
 
-  let dependentDialects = ["qcc::QccDialect", "qcc::magic::MagicDialect"];
+  let dependentDialects = ["qcc::QccDialect", "qcc::magic::MagicDialect", "qcc::sc::SCDialect"];
 }
 
 def ConvertReturnToOutputRecording : Pass<"convert-return-to-output-recording", "mlir::ModuleOp"> {
