@@ -1,0 +1,10 @@
+add_mlir_library(
+  QCCSCDevice
+  SCDevice.cpp
+  LINK_LIBS
+  PUBLIC
+  QCCSCDialect
+  QCCQccDialect
+  PRIVATE
+  MLIRIR
+  MLIRSupport)

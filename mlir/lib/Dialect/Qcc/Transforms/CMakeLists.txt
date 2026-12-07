@@ -16,4 +16,5 @@ add_mlir_dialect_library(
   MLIRMemRefDialect
   MLIRTensorDialect
   QCCMagicDialect
+  QCCSCDialect
   QCCQccDialect)

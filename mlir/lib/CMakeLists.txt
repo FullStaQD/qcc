@@ -36,6 +36,7 @@ add_mlir_library(
   QCCQCircDialect
   QCCQRefDialect
   QCCQVecDialect
+  QCCSCDialect
   # External models and extensions
   MLIRArithTransforms
   MLIRArithValueBoundsOpInterfaceImpl
