@@ -132,6 +132,11 @@ class Machine:
     def recode(self, ion):
         self.active[ion] = not self.active[ion]
 
+    def decode(self, ion):
+        if self.active[ion]:
+            raise RunnerError("the ion is already active")
+        self.active[ion] = True
+
     def shuttle(self, source, destination, ion):
         if source == destination or max(source, destination) >= len(self.chains):
             raise RunnerError("no such pair of traps")
@@ -164,6 +169,7 @@ _STATEMENTS = [
     (rf"rz\({_NUMBER}\) {_ION}", Machine.rz),
     (rf"rx\({_NUMBER}\) {_ION}", Machine.rx),
     (rf"recode {_ION}", Machine.recode),
+    (rf"decode {_ION}", Machine.decode),
     (rf"delay\[{_NUMBER}us\] {_ION}(?:,{_ION})*", Machine.delay),
     (rf"shuttle\(\d+,\d+\) {_ION}", Machine.shuttle),
     (rf"c\[\d+\] = measure {_ION}", Machine.measure),
