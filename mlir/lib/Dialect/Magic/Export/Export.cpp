@@ -193,11 +193,12 @@ private:
     return success();
   }
 
+  /// One statement per ion whose activation changes, front to back: `recode` switches the ion off, `decode` on.
   LogicalResult exportRecode(RecodeOp recode) {
     for (auto [before, after] :
          llvm::zip_equal(recode.getChainIn().getType().getSlots(), recode.getChainOut().getType().getSlots())) {
       if (before.active != after.active) {
-        body << "recode " << toQubit(before.ion) << ";\n";
+        body << (after.active ? "decode " : "recode ") << toQubit(before.ion) << ";\n";
       }
     }
     return success();

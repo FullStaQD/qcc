@@ -15,6 +15,8 @@
          [900.0, 1200.0, 0.0]]> : tensor<3x3xf64>]>
 
 !a = !magic.ion_chain<0, [0:1, 1:1]>
+!aOff0 = !magic.ion_chain<0, [0:0, 1:1]>
+!aOff1 = !magic.ion_chain<0, [0:1, 1:0]>
 !b = !magic.ion_chain<1, [2:1]>
 !bOff = !magic.ion_chain<1, [2:0]>
 !as = !magic.ion_chain<0, [1:1]>
@@ -25,13 +27,16 @@ module attributes {qcc.device = #magic.device<name = "two-trap-2x3", time_unit_n
     %a0, %b0 = magic.init : !a, !b
     %a1 = magic.sym_zxz %a0 ions [0, 1] {z = [0.0, -0.25], x = [3.141592653589793, 0.5]} : !a
     %a2 = magic.delay %a1 {ticks = 2491} : !a
+    %a3 = magic.recode %a2 : !a -> !aOff0
+    %a4 = magic.recode %a3 : !aOff0 -> !aOff1
+    %a5 = magic.recode %a4 : !aOff1 -> !a
     %b1 = magic.recode %b0 : !b -> !bOff
     %b2 = magic.delay %b1 {ticks = 2491} : !bOff
     %b3 = magic.recode %b2 : !bOff -> !b
-    %a3, %b4 = magic.shuttle %a2, %b3 : !a, !b -> !as, !bs
+    %a6, %b4 = magic.shuttle %a5, %b3 : !a, !b -> !as, !bs
     %b5 = magic.sym_zxz %b4 ions [2] {z = [1.0], x = [3.141592653589793]} : !bs
     %m0, %m2 = magic.mzd %b5 : !bs -> i1, i1
-    %m1 = magic.mzd %a3 : !as -> i1
+    %m1 = magic.mzd %a6 : !as -> i1
     qcc.record_int %m2 : i1
     qcc.record_int %m0 : i1
     qcc.record_int %m1 {magic.garbage_result} : i1
@@ -71,9 +76,14 @@ module attributes {qcc.device = #magic.device<name = "two-trap-2x3", time_unit_n
 
 // 2491 ticks of 0.5 us. A delay names all ions of its trap.
 // CHECK-NEXT: delay[1245.5us] q[0],q[1];
+// One `magic.recode` that switches ions both ways writes both kinds, in slot order.
+// CHECK-NEXT: recode q[0];
+// CHECK-NEXT: decode q[0];
+// CHECK-NEXT: recode q[1];
+// CHECK-NEXT: decode q[1];
 // CHECK-NEXT: recode q[2];
 // CHECK-NEXT: delay[1245.5us] q[2];
-// CHECK-NEXT: recode q[2];
+// CHECK-NEXT: decode q[2];
 // CHECK-NEXT: shuttle(0,1) q[0];
 // CHECK-NEXT: rz(1) q[2];
 // CHECK-NEXT: rx(3.141592653589793) q[2];
