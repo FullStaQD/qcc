@@ -4,13 +4,13 @@
 !c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
 !c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
 
-// Two recodes toggling the same ions cancel, a zero delay vanishes: nothing is left between init and mzd.
-// CHECK-LABEL: func.func @recode_pair_cancels
-func.func @recode_pair_cancels() {
+// Two transcodes toggling the same ions cancel, a zero delay vanishes: nothing is left between init and mzd.
+// CHECK-LABEL: func.func @transcode_pair_cancels
+func.func @transcode_pair_cancels() {
   %c0 = magic.init : !c
-  %c1 = magic.recode %c0 : !c -> !c01
+  %c1 = magic.transcode %c0 : !c -> !c01
   %c2 = magic.delay %c1 {ticks = 0} : !c01
-  %c3 = magic.recode %c2 : !c01 -> !c
+  %c3 = magic.transcode %c2 : !c01 -> !c
   %m0, %m1, %m2 = magic.mzd %c3 : !c -> i1, i1, i1
   qcc.record_int %m0 : i1
   qcc.record_int %m1 : i1
@@ -27,12 +27,12 @@ func.func @recode_pair_cancels() {
 !c0 = !magic.ion_chain<0, [0:0, 1:1, 2:1]>
 !c01 = !magic.ion_chain<0, [0:0, 1:0, 2:1]>
 
-// Two recodes toggling different ions combine into one.
-// CHECK-LABEL: func.func @recode_pair_combines
-func.func @recode_pair_combines() {
+// Two transcodes toggling different ions combine into one.
+// CHECK-LABEL: func.func @transcode_pair_combines
+func.func @transcode_pair_combines() {
   %c0 = magic.init : !c
-  %c1 = magic.recode %c0 : !c -> !c01
-  %c2 = magic.recode %c1 : !c01 -> !c0
+  %c1 = magic.transcode %c0 : !c -> !c01
+  %c2 = magic.transcode %c1 : !c01 -> !c0
   %c3 = magic.delay %c2 {ticks = 5} : !c0
   %m0, %m1, %m2 = magic.mzd %c3 : !c0 -> i1, i1, i1
   qcc.record_int %m0 : i1
@@ -42,7 +42,7 @@ func.func @recode_pair_combines() {
 }
 
 // CHECK:      %[[C0:.*]] = magic.init : !chain
-// CHECK-NEXT: %[[C1:.*]] = magic.recode %[[C0]] : !chain -> !chain1
+// CHECK-NEXT: %[[C1:.*]] = magic.transcode %[[C0]] : !chain -> !chain1
 // CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]] {ticks = 5 : i64} : !chain1
 // CHECK-NEXT: magic.mzd %[[C2]]
 

@@ -229,15 +229,18 @@ def Magic_DelayOp : Magic_SameChainOp<"delay", [Magic_Native]> {
   let hasFolder = 1;
 }
 
-def Magic_RecodeOp : Magic_Op<"recode", [Magic_Native]> {
+def Magic_TranscodeOp : Magic_Op<"transcode", [Magic_Native]> {
   let summary = "toggles ions between active and inactive";
   let description = [{
         Toggles the activation of one or more ions of the chain. Which ions follows from the types: operand and result
         hold the same ions in the same order and differ in at least one activation. Zero duration.
 
+        The hardware has no single instruction for this op: the exporter writes one statement per ion whose activation
+        changes, `recode` for off and `decode` for on, so one `magic.transcode` may become several statements.
+
         Example (ion 0 becomes active):
         ```mlir
-        %c1 = magic.recode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
+        %c1 = magic.transcode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
         ```
     }];
 
@@ -249,7 +252,7 @@ def Magic_RecodeOp : Magic_Op<"recode", [Magic_Native]> {
     }];
   let hasVerifier = 1;
 
-  // Two consecutive recodes become one, or none if they toggle the same ions.
+  // Two consecutive transcodes become one, or none if they toggle the same ions.
   let hasCanonicalizeMethod = 1;
 
   let builders = [

@@ -378,16 +378,16 @@ OpFoldResult DelayOp::fold(FoldAdaptor /*adaptor*/) {
 }
 
 //===----------------------------------------------------------------------===//
-// RecodeOp
+// TranscodeOp
 //===----------------------------------------------------------------------===//
 
-void RecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
+void TranscodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
   build(builder, state, cast<IonChainType>(chain.getType()).withToggled(ions), chain);
 }
 
-LogicalResult RecodeOp::canonicalize(RecodeOp op, PatternRewriter& rewriter) {
-  // Chain values are affine, so the preceding recode has no other user.
-  auto previous = op.getChainIn().getDefiningOp<RecodeOp>();
+LogicalResult TranscodeOp::canonicalize(TranscodeOp op, PatternRewriter& rewriter) {
+  // Chain values are affine, so the preceding transcode has no other user.
+  auto previous = op.getChainIn().getDefiningOp<TranscodeOp>();
   if (!previous) {
     return failure();
   }
@@ -395,13 +395,13 @@ LogicalResult RecodeOp::canonicalize(RecodeOp op, PatternRewriter& rewriter) {
   if (chainIn.getType() == op.getType()) {
     rewriter.replaceOp(op, chainIn);
   } else {
-    rewriter.replaceOpWithNewOp<RecodeOp>(op, op.getType(), chainIn);
+    rewriter.replaceOpWithNewOp<TranscodeOp>(op, op.getType(), chainIn);
   }
   rewriter.eraseOp(previous);
   return success();
 }
 
-LogicalResult RecodeOp::verify() {
+LogicalResult TranscodeOp::verify() {
   const IonChainType in = getChainIn().getType();
   const IonChainType out = getChainOut().getType();
 

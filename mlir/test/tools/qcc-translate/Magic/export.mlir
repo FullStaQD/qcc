@@ -27,12 +27,12 @@ module attributes {qcc.device = #magic.device<name = "two-trap-2x3", time_unit_n
     %a0, %b0 = magic.init : !a, !b
     %a1 = magic.sym_zxz %a0 ions [0, 1] {z = [0.0, -0.25], x = [3.141592653589793, 0.5]} : !a
     %a2 = magic.delay %a1 {ticks = 2491} : !a
-    %a3 = magic.recode %a2 : !a -> !aOff0
-    %a4 = magic.recode %a3 : !aOff0 -> !aOff1
-    %a5 = magic.recode %a4 : !aOff1 -> !a
-    %b1 = magic.recode %b0 : !b -> !bOff
+    %a3 = magic.transcode %a2 : !a -> !aOff0
+    %a4 = magic.transcode %a3 : !aOff0 -> !aOff1
+    %a5 = magic.transcode %a4 : !aOff1 -> !a
+    %b1 = magic.transcode %b0 : !b -> !bOff
     %b2 = magic.delay %b1 {ticks = 2491} : !bOff
-    %b3 = magic.recode %b2 : !bOff -> !b
+    %b3 = magic.transcode %b2 : !bOff -> !b
     %a6, %b4 = magic.shuttle %a5, %b3 : !a, !b -> !as, !bs
     %b5 = magic.sym_zxz %b4 ions [2] {z = [1.0], x = [3.141592653589793]} : !bs
     %m0, %m2 = magic.mzd %b5 : !bs -> i1, i1
@@ -76,7 +76,7 @@ module attributes {qcc.device = #magic.device<name = "two-trap-2x3", time_unit_n
 
 // 2491 ticks of 0.5 us. A delay names all ions of its trap.
 // CHECK-NEXT: delay[1245.5us] q[0],q[1];
-// One `magic.recode` that switches ions both ways writes both kinds, in slot order.
+// One `magic.transcode` that switches ions both ways writes both kinds, in slot order.
 // CHECK-NEXT: recode q[0];
 // CHECK-NEXT: decode q[0];
 // CHECK-NEXT: recode q[1];

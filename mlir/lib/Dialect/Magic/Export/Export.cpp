@@ -137,7 +137,7 @@ private:
         .Case([&](RZOp rz) { return exportRZ(rz); })
         .Case([&](SymZXZOp sym) { return exportSymZXZ(sym); })
         .Case([&](DelayOp delay) { return exportDelay(delay); })
-        .Case([&](RecodeOp recode) { return exportRecode(recode); })
+        .Case([&](TranscodeOp transcode) { return exportTranscode(transcode); })
         .Case([&](ShuttleOp shuttle) { return exportShuttle(shuttle); })
         .Case([&](qcc::RecordIntOp record) { return exportRecord(record); })
         .Case([&](MZDOp mzd) { return exportMZD(mzd); })
@@ -194,9 +194,9 @@ private:
   }
 
   /// One statement per ion whose activation changes, front to back: `recode` switches the ion off, `decode` on.
-  LogicalResult exportRecode(RecodeOp recode) {
+  LogicalResult exportTranscode(TranscodeOp transcode) {
     for (auto [before, after] :
-         llvm::zip_equal(recode.getChainIn().getType().getSlots(), recode.getChainOut().getType().getSlots())) {
+         llvm::zip_equal(transcode.getChainIn().getType().getSlots(), transcode.getChainOut().getType().getSlots())) {
       if (before.active != after.active) {
         body << (after.active ? "decode " : "recode ") << toQubit(before.ion) << ";\n";
       }
