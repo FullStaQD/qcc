@@ -21,7 +21,7 @@ func.func @main() attributes {qcc.entry_point} {
   %a3 = magic.rz %a2 ions [0, 1] {angles = [-1.5708, -1.5708]} : !t0
   %b1 = magic.recode %b0 : !t1 -> !t1i
   %b2 = magic.delay %b1 {ticks = 2491} : !t1i
-  %b3 = magic.decode %b2 : !t1i -> !t1
+  %b3 = magic.recode %b2 : !t1i -> !t1
   %a4, %b4 = magic.shuttle %a3, %b3 : !t0, !t1 -> !t0s, !t1s
   %b5 = magic.sym_zxz %b4 ions [0] {z = [0.0], x = [3.1416]} : !t1s
   %b6 = magic.delay %b5 {ticks = 4982} : !t1s

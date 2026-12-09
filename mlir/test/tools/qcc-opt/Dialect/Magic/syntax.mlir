@@ -30,7 +30,7 @@ module attributes {qcc.device = #magic.device<name = "two-trap", time_unit_ns = 
     %a3 = magic.rz %a2 ions [0, 1] {angles = [-1.5708, -1.5708]} : !t0
     %b1 = magic.recode %b0 : !t1 -> !t1i
     %b2 = magic.delay %b1 {ticks = 2491} : !t1i
-    %b3 = magic.decode %b2 : !t1i -> !t1
+    %b3 = magic.recode %b2 : !t1i -> !t1
 
     // sync point for the two traps
     %a4, %b4 = magic.shuttle %a3, %b3 : !t0, !t1 -> !t0s, !t1s
@@ -64,8 +64,8 @@ func.func @native_ops() {
   %b1 = magic.recode %b0 : !t1 -> !t1i
   // CHECK: %[[B2:.*]] = magic.delay %[[B1]] {ticks = 2491 : i64}
   %b2 = magic.delay %b1 {ticks = 2491} : !t1i
-  // CHECK: %[[B3:.*]] = magic.decode %[[B2]]
-  %b3 = magic.decode %b2 : !t1i -> !t1
+  // CHECK: %[[B3:.*]] = magic.recode %[[B2]]
+  %b3 = magic.recode %b2 : !t1i -> !t1
 
   // CHECK: %[[FROM:.*]], %[[TO:.*]] = magic.shuttle %[[A3]], %[[B3]] : !chain{{[0-9]*}}, !chain{{[0-9]*}} -> !chain{{[0-9]*}}, !chain{{[0-9]*}}
   %a4, %b4 = magic.shuttle %a3, %b3 : !t0, !t1 -> !t0s, !t1s

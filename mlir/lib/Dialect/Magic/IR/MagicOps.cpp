@@ -378,103 +378,43 @@ OpFoldResult DelayOp::fold(FoldAdaptor /*adaptor*/) {
 }
 
 //===----------------------------------------------------------------------===//
-// RecodeOp and DecodeOp
+// RecodeOp
 //===----------------------------------------------------------------------===//
-
-/// The ids of the ions whose activation differs between `from` and `to`, in position order. Both hold the same ions in
-/// the same order.
-static SmallVector<int64_t> getChangedIons(IonChainType from, IonChainType to) {
-  SmallVector<int64_t> changed;
-  for (const auto& [before, after] : llvm::zip_equal(from.getSlots(), to.getSlots())) {
-    if (before.active != after.active) {
-      changed.push_back(before.ion);
-    }
-  }
-  return changed;
-}
-
-/// Verifies a recode (`activate` false) or decode (`activate` true) from `in` to `out`.
-static LogicalResult verifyActivationChange(Operation* op, IonChainType in, IonChainType out, bool activate) {
-  if (in.getTrap() != out.getTrap()) {
-    return op->emitOpError() << "operand and result must belong to the same trap";
-  }
-  if (in.getIons() != out.getIons()) {
-    return op->emitOpError() << "operand and result must hold the same ions in the same order";
-  }
-  const SmallVector<int64_t> changed = getChangedIons(in, out);
-  if (changed.empty()) {
-    return op->emitOpError() << "expected at least one activation to change";
-  }
-  for (const int64_t ion : changed) {
-    if (out.isActive(ion) != activate) {
-      return op->emitOpError() << "can only switch ions " << (activate ? "on" : "off") << ", but switches ion " << ion
-                               << " " << (activate ? "off" : "on");
-    }
-  }
-  return success();
-}
-
-/// Canonicalizes `op` if its operand comes from an `OpTy` or an `OppositeTy` (R3).
-template <typename OpTy, typename OppositeTy>
-static LogicalResult canonicalizeActivationChange(OpTy op, PatternRewriter& rewriter) {
-  // Chain values are affine, so the preceding op has no other user.
-  Operation* previous = op.getChainIn().getDefiningOp();
-  if (auto same = dyn_cast_or_null<OpTy>(previous)) {
-    // The verifier makes the two ion sets disjoint, so one op changes both.
-    rewriter.replaceOpWithNewOp<OpTy>(op, op.getType(), same.getChainIn());
-    rewriter.eraseOp(same);
-    return success();
-  }
-  auto opposite = dyn_cast_or_null<OppositeTy>(previous);
-  if (!opposite) {
-    return failure();
-  }
-
-  // The ions both change cancel; each op keeps its other ions.
-  const SmallVector<int64_t> first = getChangedIons(opposite.getChainIn().getType(), opposite.getType());
-  const SmallVector<int64_t> second = getChangedIons(op.getChainIn().getType(), op.getType());
-  const SmallVector<int64_t> firstOnly =
-      llvm::filter_to_vector(first, [&](int64_t ion) { return !llvm::is_contained(second, ion); });
-  const SmallVector<int64_t> secondOnly =
-      llvm::filter_to_vector(second, [&](int64_t ion) { return !llvm::is_contained(first, ion); });
-  if (firstOnly.size() == first.size()) {
-    return failure();
-  }
-
-  Value chain = opposite.getChainIn();
-  if (!firstOnly.empty()) {
-    chain = OppositeTy::create(rewriter, opposite.getLoc(), chain, firstOnly);
-  }
-  if (!secondOnly.empty()) {
-    chain = OpTy::create(rewriter, op.getLoc(), chain, secondOnly);
-  }
-  rewriter.replaceOp(op, chain);
-  rewriter.eraseOp(opposite);
-  return success();
-}
 
 void RecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
   build(builder, state, cast<IonChainType>(chain.getType()).withToggled(ions), chain);
 }
 
 LogicalResult RecodeOp::canonicalize(RecodeOp op, PatternRewriter& rewriter) {
-  return canonicalizeActivationChange<RecodeOp, DecodeOp>(op, rewriter);
+  // Chain values are affine, so the preceding recode has no other user.
+  auto previous = op.getChainIn().getDefiningOp<RecodeOp>();
+  if (!previous) {
+    return failure();
+  }
+  Value chainIn = previous.getChainIn();
+  if (chainIn.getType() == op.getType()) {
+    rewriter.replaceOp(op, chainIn);
+  } else {
+    rewriter.replaceOpWithNewOp<RecodeOp>(op, op.getType(), chainIn);
+  }
+  rewriter.eraseOp(previous);
+  return success();
 }
 
 LogicalResult RecodeOp::verify() {
-  return verifyActivationChange(*this, getChainIn().getType(), getChainOut().getType(), /*activate=*/false);
-}
+  const IonChainType in = getChainIn().getType();
+  const IonChainType out = getChainOut().getType();
 
-void DecodeOp::build(OpBuilder& builder, OperationState& state, Value chain, ArrayRef<int64_t> ions) {
-  build(builder, state, cast<IonChainType>(chain.getType()).withToggled(ions), chain);
-}
-
-LogicalResult DecodeOp::canonicalize(DecodeOp op, PatternRewriter& rewriter) {
-  return canonicalizeActivationChange<DecodeOp, RecodeOp>(op, rewriter);
-}
-
-LogicalResult DecodeOp::verify() {
-  return verifyActivationChange(*this, getChainIn().getType(), getChainOut().getType(), /*activate=*/true);
+  if (in.getTrap() != out.getTrap()) {
+    return emitOpError() << "operand and result must belong to the same trap";
+  }
+  if (in.getIons() != out.getIons()) {
+    return emitOpError() << "operand and result must hold the same ions in the same order";
+  }
+  if (in == out) {
+    return emitOpError() << "expected at least one activation to change";
+  }
+  return success();
 }
 
 //===----------------------------------------------------------------------===//

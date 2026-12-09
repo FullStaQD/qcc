@@ -85,7 +85,7 @@ static LogicalResult renumberNamedIons(Operation* op, const IonRenumbering& renu
         return success();
       })
       // The ops whose ions follow from their chain types.
-      .Case<InitOp, ActiveZZOp, DelayOp, RecodeOp, DecodeOp, ShuttleOp, MZDOp>(
+      .Case<InitOp, ActiveZZOp, DelayOp, RecodeOp, ShuttleOp, MZDOp>(
           [](Operation*) -> LogicalResult { return success(); })
       .Default([](Operation* other) -> LogicalResult {
         if (!isa_and_present<MagicDialect>(other->getDialect())) {

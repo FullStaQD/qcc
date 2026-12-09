@@ -62,7 +62,7 @@ public:
             }
           })
           // Diagonal (commute with Z rotations) or moving ions around (the rotation moves along): nothing to do.
-          .Case<InitOp, DelayOp, RecodeOp, DecodeOp, ShuttleOp, ActiveZZOp, InterTrapZZOp>([](Operation*) {})
+          .Case<InitOp, DelayOp, RecodeOp, ShuttleOp, ActiveZZOp, InterTrapZZOp>([](Operation*) {})
           .Default([&](Operation* other) { flush(other); });
     }
   }

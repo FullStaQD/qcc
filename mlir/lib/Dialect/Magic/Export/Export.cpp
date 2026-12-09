@@ -137,8 +137,7 @@ private:
         .Case([&](RZOp rz) { return exportRZ(rz); })
         .Case([&](SymZXZOp sym) { return exportSymZXZ(sym); })
         .Case([&](DelayOp delay) { return exportDelay(delay); })
-        .Case([&](RecodeOp recode) { return exportActivationChange(recode, "recode"); })
-        .Case([&](DecodeOp decode) { return exportActivationChange(decode, "decode"); })
+        .Case([&](RecodeOp recode) { return exportRecode(recode); })
         .Case([&](ShuttleOp shuttle) { return exportShuttle(shuttle); })
         .Case([&](qcc::RecordIntOp record) { return exportRecord(record); })
         .Case([&](MZDOp mzd) { return exportMZD(mzd); })
@@ -194,12 +193,11 @@ private:
     return success();
   }
 
-  /// One `<statement> q[i];` line per ion whose activation `op` changes, front to back.
-  template <typename OpTy> LogicalResult exportActivationChange(OpTy op, StringRef statement) {
+  LogicalResult exportRecode(RecodeOp recode) {
     for (auto [before, after] :
-         llvm::zip_equal(op.getChainIn().getType().getSlots(), op.getChainOut().getType().getSlots())) {
+         llvm::zip_equal(recode.getChainIn().getType().getSlots(), recode.getChainOut().getType().getSlots())) {
       if (before.active != after.active) {
-        body << statement << " " << toQubit(before.ion) << ";\n";
+        body << "recode " << toQubit(before.ion) << ";\n";
       }
     }
     return success();

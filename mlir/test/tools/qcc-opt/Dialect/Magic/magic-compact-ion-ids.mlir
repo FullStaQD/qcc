@@ -21,9 +21,8 @@ func.func @gaps() {
   %a3, %b1 = magic.shuttle %a2, %b0 : !a, !b -> !as, !bs
   %b2 = magic.recode %b1 : !bs -> !bsi
   %b3 = magic.delay %b2 {ticks = 10} : !bsi
-  %b4 = magic.decode %b3 : !bsi -> !bs
   %m5 = magic.mzd %a3 : !as -> i1
-  %m2, %m7 = magic.mzd %b4 : !bs -> i1, i1
+  %m2, %m7 = magic.mzd %b3 : !bsi -> i1, i1
   qcc.record_int %m7 : i1
   qcc.record_int %m2 : i1
   qcc.record_int %m5 : i1
@@ -36,9 +35,8 @@ func.func @gaps() {
 // CHECK-NEXT: %[[A3:.*]], %[[B1:.*]] = magic.shuttle %[[A2]], %[[INIT]]#1 : ![[A]], ![[B]] -> ![[AS]], ![[BS]]
 // CHECK-NEXT: %[[B2:.*]] = magic.recode %[[B1]] : ![[BS]] -> ![[BSI]]
 // CHECK-NEXT: %[[B3:.*]] = magic.delay %[[B2]] {ticks = 10 : i64} : ![[BSI]]
-// CHECK-NEXT: %[[B4:.*]] = magic.decode %[[B3]] : ![[BSI]] -> ![[BS]]
 // CHECK-NEXT: %[[MA:.*]] = magic.mzd %[[A3]] : ![[AS]] -> i1
-// CHECK-NEXT: %[[MB:.*]]:2 = magic.mzd %[[B4]] : ![[BS]] -> i1, i1
+// CHECK-NEXT: %[[MB:.*]]:2 = magic.mzd %[[B3]] : ![[BSI]] -> i1, i1
 // CHECK-NEXT: qcc.record_int %[[MB]]#1 : i1
 // CHECK-NEXT: qcc.record_int %[[MB]]#0 : i1
 // CHECK-NEXT: qcc.record_int %[[MA]] : i1

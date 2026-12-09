@@ -229,8 +229,18 @@ def Magic_DelayOp : Magic_SameChainOp<"delay", [Magic_Native]> {
   let hasFolder = 1;
 }
 
-// Switches ions of one chain off (`recode`) or on (`decode`). Which ions follows from the types.
-class Magic_IonActivationOp<string mnemonic> : Magic_Op<mnemonic, [Magic_Native]> {
+def Magic_RecodeOp : Magic_Op<"recode", [Magic_Native]> {
+  let summary = "toggles ions between active and inactive";
+  let description = [{
+        Toggles the activation of one or more ions of the chain. Which ions follows from the types: operand and result
+        hold the same ions in the same order and differ in at least one activation. Zero duration.
+
+        Example (ion 0 becomes active):
+        ```mlir
+        %c1 = magic.recode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
+        ```
+    }];
+
   let arguments = (ins Magic_IonChainType:$chain_in);
   let results = (outs Magic_IonChainType:$chain_out);
 
@@ -239,41 +249,13 @@ class Magic_IonActivationOp<string mnemonic> : Magic_Op<mnemonic, [Magic_Native]
     }];
   let hasVerifier = 1;
 
-  // Merges with a directly preceding recode or decode: the same kind becomes one op, the opposite kind cancels the
-  // ions both change.
+  // Two consecutive recodes become one, or none if they toggle the same ions.
   let hasCanonicalizeMethod = 1;
 
   let builders = [
-    // Toggles the activation of the ions `ions` (ids) of `chain`. An ion already in the target state fails the
-    // verifier.
+    // Toggles the activation of the ions `ions` (ids) of `chain`.
     OpBuilder<(ins "::mlir::Value":$chain, "::llvm::ArrayRef<int64_t>":$ions)>
   ];
-}
-
-def Magic_RecodeOp : Magic_IonActivationOp<"recode"> {
-  let summary = "switches ions off";
-  let description = [{
-        Switches one or more ions of the chain off. Which ions follows from the types: operand and result hold the same
-        ions in the same order, and every ion whose activation differs goes from active to inactive. Zero duration.
-
-        Example (ion 0 becomes inactive):
-        ```mlir
-        %c1 = magic.recode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:1]> -> !magic.ion_chain<0, [2:1, 3:1, 0:0]>
-        ```
-    }];
-}
-
-def Magic_DecodeOp : Magic_IonActivationOp<"decode"> {
-  let summary = "switches ions on";
-  let description = [{
-        Switches one or more ions of the chain on. Which ions follows from the types: operand and result hold the same
-        ions in the same order, and every ion whose activation differs goes from inactive to active. Zero duration.
-
-        Example (ion 0 becomes active):
-        ```mlir
-        %c1 = magic.decode %c0 : !magic.ion_chain<0, [2:1, 3:1, 0:0]> -> !magic.ion_chain<0, [2:1, 3:1, 0:1]>
-        ```
-    }];
 }
 
 def Magic_ShuttleOp : Magic_Op<"shuttle", [Magic_Native]> {

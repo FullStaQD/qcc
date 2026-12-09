@@ -110,8 +110,8 @@ builtin.module @jasp_module {
 // CHECK-TXT:      recode q[2];
 // CHECK-TXT-NEXT: recode q[3];
 // CHECK-TXT-NEXT: delay[{{[0-9.]+}}us] q[2],q[3];
-// CHECK-TXT-NEXT: decode q[2];
-// CHECK-TXT-NEXT: decode q[3];
+// CHECK-TXT-NEXT: recode q[2];
+// CHECK-TXT-NEXT: recode q[3];
 // CHECK-TXT-NEXT: shuttle(0,1) q[0];
 // CHECK-TXT:      shuttle(1,0) q[0];
 // CHECK-TXT:      c[0] = measure q[0];

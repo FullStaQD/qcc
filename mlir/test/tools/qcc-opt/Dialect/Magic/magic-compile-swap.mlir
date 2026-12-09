@@ -41,7 +41,7 @@ func.func @swap_inactive() {
 }
 
 // CHECK:      %[[C1:.*]] = magic.recode %{{.*}} : !chain -> !chain1
-// CHECK-NEXT: %[[C2:.*]] = magic.decode %[[C1]] : !chain1 -> !chain
+// CHECK-NEXT: %[[C2:.*]] = magic.recode %[[C1]] : !chain1 -> !chain
 // CHECK-NEXT: magic.zxz %[[C2]] ions [2] {{.*}} : !chain
 // CHECK-NOT:  magic.recode
 // CHECK:      %[[C3:.*]] = magic.recode %{{.*}} : !chain -> !chain1

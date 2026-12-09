@@ -37,18 +37,18 @@ static int64_t freeSlots(IonChainType chain, const MagicDevice& device) {
 
 /// Shuttles the `count` front ions of the `from` chain to the `to` chain, applies `rzz(angle)` between `fromIon` (then
 /// at the front of `to`) and `toIon` there and shuttles the ions back, which restores both chains. An inactive
-/// `fromIon` or `toIon` is decoded for the duration. Returns the new (from, to).
+/// `fromIon` or `toIon` is recoded for the duration. Returns the new (from, to).
 static std::pair<TypedValue<IonChainType>, TypedValue<IonChainType>>
 buildZZViaShuttle(OpBuilder& builder, Location loc, TypedValue<IonChainType> from, TypedValue<IonChainType> to,
                   int64_t count, int64_t fromIon, int64_t toIon, double angle) {
   // The coupling acts between active ions only.
-  const bool decodeFrom = !from.getType().isActive(fromIon);
-  const bool decodeTo = !to.getType().isActive(toIon);
-  if (decodeFrom) {
-    from = DecodeOp::create(builder, loc, from, {fromIon});
+  const bool recodeFrom = !from.getType().isActive(fromIon);
+  const bool recodeTo = !to.getType().isActive(toIon);
+  if (recodeFrom) {
+    from = RecodeOp::create(builder, loc, from, {fromIon});
   }
-  if (decodeTo) {
-    to = DecodeOp::create(builder, loc, to, {toIon});
+  if (recodeTo) {
+    to = RecodeOp::create(builder, loc, to, {toIon});
   }
 
   for (int64_t k = 0; k < count; ++k) {
@@ -64,10 +64,10 @@ buildZZViaShuttle(OpBuilder& builder, Location loc, TypedValue<IonChainType> fro
     from = shuttle.getToOut();
   }
 
-  if (decodeTo) {
+  if (recodeTo) {
     to = RecodeOp::create(builder, loc, to, {toIon});
   }
-  if (decodeFrom) {
+  if (recodeFrom) {
     from = RecodeOp::create(builder, loc, from, {fromIon});
   }
   return {from, to};
