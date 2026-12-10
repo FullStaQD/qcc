@@ -1,4 +1,4 @@
-// RUN: qcc-opt %s --magic-finalize-zxz --split-input-file --allow-unregistered-dialect | FileCheck %s
+// RUN: qcc-opt %s --magic-finalize-zxz --split-input-file | FileCheck %s
 
 !c = !magic.ion_chain<0, [0:1, 1:1]>
 
@@ -75,10 +75,10 @@ func.func @rz_through_shuttle() {
 func.func @flushed() {
   %c0 = magic.init : !c
   %c1 = magic.zxz %c0 ions [0, 1] {z1 = [0.25, 0.5], x = [1.0, 1.0], z2 = [0.25, 0.25]} : !c
-  "foreign.use"(%c1) : (!c) -> ()
+  test.sink %c1 : !c
   return
 }
 
 // CHECK:      %[[C1:.*]] = magic.sym_zxz %{{.*}} ions [0, 1] {x = [1.000000e+00, 1.000000e+00], z = [2.500000e-01, 5.000000e-01]}
 // CHECK-NEXT: %[[C2:.*]] = magic.rz %[[C1]] ions [0, 1] {angles = [5.000000e-01, 7.500000e-01]}
-// CHECK-NEXT: "foreign.use"(%[[C2]])
+// CHECK-NEXT: test.sink %[[C2]]

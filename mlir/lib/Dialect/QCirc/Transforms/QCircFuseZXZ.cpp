@@ -15,19 +15,16 @@
 #include "mlir/Dialect/Arith/IR/Arith.h"  // IWYU pragma: keep
 #include "mlir/Dialect/Func/IR/FuncOps.h" // IWYU pragma: keep
 #include "mlir/IR/Location.h"
-#include "mlir/IR/Operation.h"
 #include "mlir/IR/PatternMatch.h"
-#include "mlir/IR/Value.h"
 #include "mlir/IR/ValueRange.h"
-#include "mlir/Interfaces/SideEffectInterfaces.h"
 #include "mlir/Pass/Pass.h" // IWYU pragma: keep
 #include "mlir/Support/LLVM.h"
+#include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 
 #include "llvm/ADT/STLExtras.h"
-#include "llvm/ADT/SetVector.h"
-#include "llvm/ADT/SmallVector.h"
 
 #include <optional>
+#include <utility>
 #include <variant>
 
 using namespace mlir;
@@ -67,52 +64,41 @@ static Rotation fuse(const Rotation& first, const Rotation& second) {
                     first, second);
 }
 
-/// Erases the ops that define `angles` if nothing uses them any more. Not essential but keeps the output of the pass
-/// clean.
-static void eraseUnusedAngles(RewriterBase& rewriter, ValueRange angles) {
-  llvm::SmallSetVector<Operation*, 6> definingOps;
-  for (Value angle : angles) {
-    if (Operation* definingOp = angle.getDefiningOp()) {
-      definingOps.insert(definingOp);
-    }
-  }
-  for (Operation* definingOp : definingOps) {
-    if (isOpTriviallyDead(definingOp)) {
-      rewriter.eraseOp(definingOp);
-    }
-  }
-}
+namespace {
 
-/// Fuses `second`, a `u_zxz` / `rz`, into the `u_zxz` / `rz` that feeds it, if both have constant angles. As a qubit
-/// has at most one use, `second` is the only user of that gate.
-static void fuseIntoProducer(RewriterBase& rewriter, SingleOp second) {
-  auto first = second.getQubitIn().getDefiningOp<SingleOp>();
-  if (!first) {
-    return;
-  }
-  std::optional<Rotation> firstRotation = getConstantRotation(first);
-  std::optional<Rotation> secondRotation = getConstantRotation(second);
-  if (!firstRotation || !secondRotation) {
-    return;
-  }
+/// Fuses a `u_zxz` / `rz` into the `u_zxz` / `rz` that feeds it, if both have constant angles. As a qubit has at most
+/// one use, the fused gate is the only user of the gate that feeds it.
+struct FuseIntoProducer final : OpRewritePattern<SingleOp> {
+  using OpRewritePattern::OpRewritePattern;
 
-  SmallVector<Value> oldAngles(first.getParams());
-  llvm::append_range(oldAngles, second.getParams());
-  Location loc = second.getLoc();
-  rewriter.setInsertionPoint(second);
-  auto angle = [&](double value) { return buildAngle(rewriter, loc, value); };
-  const Rotation fused = fuse(*firstRotation, *secondRotation);
-  if (const auto* theta = std::get_if<double>(&fused)) {
-    rewriter.replaceOpWithNewOp<SingleOp>(second, qcc::SingleGateKind::RZ, first.getQubitIn(),
-                                          ValueRange{angle(*theta)});
-  } else {
-    const auto& zxz = std::get<qcc::ZXZAngles>(fused);
-    rewriter.replaceOpWithNewOp<SingleOp>(second, qcc::SingleGateKind::UZXZ, first.getQubitIn(),
-                                          ValueRange{angle(zxz.z1), angle(zxz.x), angle(zxz.z2)});
+  LogicalResult matchAndRewrite(SingleOp second, PatternRewriter& rewriter) const override {
+    auto first = second.getQubitIn().getDefiningOp<SingleOp>();
+    if (!first) {
+      return failure();
+    }
+    std::optional<Rotation> firstRotation = getConstantRotation(first);
+    std::optional<Rotation> secondRotation = getConstantRotation(second);
+    if (!firstRotation || !secondRotation) {
+      return failure();
+    }
+
+    Location loc = second.getLoc();
+    auto angle = [&](double value) { return buildAngle(rewriter, loc, value); };
+    const Rotation fused = fuse(*firstRotation, *secondRotation);
+    if (const auto* theta = std::get_if<double>(&fused)) {
+      rewriter.replaceOpWithNewOp<SingleOp>(second, qcc::SingleGateKind::RZ, first.getQubitIn(),
+                                            ValueRange{angle(*theta)});
+    } else {
+      const auto& zxz = std::get<qcc::ZXZAngles>(fused);
+      rewriter.replaceOpWithNewOp<SingleOp>(second, qcc::SingleGateKind::UZXZ, first.getQubitIn(),
+                                            ValueRange{angle(zxz.z1), angle(zxz.x), angle(zxz.z2)});
+    }
+    rewriter.eraseOp(first);
+    return success();
   }
-  rewriter.eraseOp(first);
-  eraseUnusedAngles(rewriter, oldAngles);
-}
+};
+
+} // namespace
 
 namespace qcc {
 
@@ -126,8 +112,11 @@ struct QCircFuseZXZ final : impl::QCircFuseZXZBase<QCircFuseZXZ> {
 
 protected:
   void runOnOperation() override {
-    IRRewriter rewriter(&getContext());
-    getOperation().walk([&](SingleOp op) { fuseIntoProducer(rewriter, op); });
+    RewritePatternSet patterns(&getContext());
+    patterns.add<FuseIntoProducer>(&getContext());
+    if (failed(applyPatternsGreedily(getOperation(), std::move(patterns)))) {
+      signalPassFailure();
+    }
   }
 };
 
