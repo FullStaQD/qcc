@@ -39,6 +39,7 @@
 #include <cassert>
 #include <cstdint> // IWYU pragma: keep
 #include <optional>
+#include <type_traits>
 
 //===----------------------------------------------------------------------===//
 // Qcc Dialect
@@ -251,10 +252,17 @@ template <typename T> mlir::FailureOr<llvm::SmallVector<T>> parseArray(mlir::Asm
   return elements;
 }
 
-/// Prints `[a, b, c]` for a `QCC_ArrayRefParameter`, each element stripped or as an alias.
-template <typename T> void printArray(mlir::AsmPrinter& printer, llvm::ArrayRef<T> elements) {
+/// Prints `[a, b, c]` for a `QCC_ArrayRefParameter`. Attributes and types print stripped (`<...>`), or in full
+/// (`#dialect.name<...>`) if `Qualified`, or as an alias; integers print as they are.
+template <bool Qualified = false, typename T> void printArray(mlir::AsmPrinter& printer, llvm::ArrayRef<T> elements) {
   printer << "[";
-  llvm::interleaveComma(elements, printer, [&](const T& element) { printer.printStrippedAttrOrType(element); });
+  llvm::interleaveComma(elements, printer, [&](const T& element) {
+    if constexpr (std::is_integral_v<T> || Qualified) {
+      printer << element;
+    } else {
+      printer.printStrippedAttrOrType(element);
+    }
+  });
   printer << "]";
 }
 

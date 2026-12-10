@@ -1,0 +1,10 @@
+add_mlir_dialect_library(
+  QCCSCDialect
+  SCAttrs.cpp
+  SCDialect.cpp
+  LINK_LIBS
+  PUBLIC
+  QCCQccDialect
+  PRIVATE
+  MLIRIR
+  MLIRSupport)

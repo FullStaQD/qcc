@@ -39,6 +39,7 @@
 
 namespace qcc::test {
 void registerTestDialect(mlir::DialectRegistry& registry);
+void registerTestSCDevicePass();
 } // namespace qcc::test
 
 int main(int argc, char** argv) {
@@ -90,6 +91,9 @@ int main(int argc, char** argv) {
   qcc::magic::registerMagicPasses();
   qcc::registerQccAttachDevice();
   qcc::registerQccOneShotBufferize();
+
+  // Test passes
+  qcc::test::registerTestSCDevicePass();
 
   return mlir::asMainReturnCode(mlir::MlirOptMain(argc, argv, "qcc optimizer", registry));
 }
