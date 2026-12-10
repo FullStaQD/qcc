@@ -41,32 +41,9 @@ using namespace mlir;
 using namespace qcc;
 using namespace qcc::sc;
 
-#define GET_ATTRDEF_CLASSES
-#include "qcc/Dialect/SC/IR/SCAttrs.cpp.inc"
-
 //===----------------------------------------------------------------------===//
-// Registration
+// Parameter parsers and printers, for the generated code
 //===----------------------------------------------------------------------===//
-
-// Lives here, next to the storage classes the attribute definitions bring along.
-void SCDialect::registerAttributes() {
-  addAttributes<
-#define GET_ATTRDEF_LIST
-#include "qcc/Dialect/SC/IR/SCAttrs.cpp.inc"
-      >();
-}
-
-//===----------------------------------------------------------------------===//
-// Parameter parsers and printers
-//===----------------------------------------------------------------------===//
-
-FailureOr<double> qcc::sc::detail::parseNumber(AsmParser& parser) {
-  double value = 0.0;
-  if (parser.parseFloat(value)) {
-    return failure();
-  }
-  return value;
-}
 
 std::string qcc::sc::formatNumber(double value) {
   if (std::isnan(value)) {
@@ -91,9 +68,25 @@ std::string qcc::sc::formatNumber(double value) {
   return text;
 }
 
-void qcc::sc::detail::printNumber(AsmPrinter& printer, double value) { printer << formatNumber(value); }
+/// Parses a real number, written as a decimal (`40.0`, `1.0e-5`) or an integer literal (`40`, read as `40.0`).
+static FailureOr<double> parseNumber(AsmParser& parser) {
+  // `parseFloat` would reject `40`, and read a hexadecimal literal as the bits of a double.
+  const SMLoc loc = parser.getCurrentLocation();
+  Attribute attr;
+  if (parser.parseAttribute(attr)) {
+    return failure();
+  }
+  if (auto value = dyn_cast<FloatAttr>(attr); value && value.getType().isF64()) {
+    return value.getValueAsDouble();
+  }
+  if (auto value = dyn_cast<IntegerAttr>(attr); value && value.getType().isSignlessInteger(64)) {
+    return static_cast<double>(value.getInt());
+  }
+  return parser.emitError(loc) << "expected a number, got " << attr;
+}
 
-FailureOr<DictionaryAttr> qcc::sc::detail::parseMetrics(AsmParser& parser) {
+/// Parses figures by name, `{name = 0.5, other = 1}`, into a dictionary of `f64` float attributes.
+static FailureOr<DictionaryAttr> parseMetrics(AsmParser& parser) {
   Builder builder(parser.getContext());
   SmallVector<NamedAttribute> metrics;
   llvm::StringSet<> names;
@@ -121,14 +114,15 @@ FailureOr<DictionaryAttr> qcc::sc::detail::parseMetrics(AsmParser& parser) {
   return builder.getDictionaryAttr(metrics);
 }
 
-void qcc::sc::detail::printMetrics(AsmPrinter& printer, DictionaryAttr metrics) {
+/// Prints figures by name as `parseMetrics` reads them.
+static void printMetrics(AsmPrinter& printer, DictionaryAttr metrics) {
   printer << "{";
   llvm::interleaveComma(metrics, printer, [&](NamedAttribute metric) {
     printer.printKeywordOrString(metric.getName().getValue());
     printer << " = ";
     // The verifier guarantees f64 float attributes; print anything else as it is rather than crash.
     if (auto value = dyn_cast<FloatAttr>(metric.getValue())) {
-      printNumber(printer, value.getValueAsDouble());
+      printer << formatNumber(value.getValueAsDouble());
     } else {
       printer.printAttribute(metric.getValue());
     }
@@ -136,7 +130,8 @@ void qcc::sc::detail::printMetrics(AsmPrinter& printer, DictionaryAttr metrics) 
   printer << "}";
 }
 
-FailureOr<QubitPair> qcc::sc::detail::parseQubitPair(AsmParser& parser) {
+/// Parses a directed pair, `[a, b]`.
+static FailureOr<QubitPair> parseQubitPair(AsmParser& parser) {
   QubitPair pair;
   if (parser.parseLSquare() || parser.parseInteger(pair.first) || parser.parseComma() ||
       parser.parseInteger(pair.second) || parser.parseRSquare()) {
@@ -145,11 +140,13 @@ FailureOr<QubitPair> qcc::sc::detail::parseQubitPair(AsmParser& parser) {
   return pair;
 }
 
-void qcc::sc::detail::printQubitPair(AsmPrinter& printer, QubitPair pair) {
+/// Prints a directed pair, `[a, b]`.
+static void printQubitPair(AsmPrinter& printer, QubitPair pair) {
   printer << "[" << pair.first << ", " << pair.second << "]";
 }
 
-FailureOr<SmallVector<QubitPair>> qcc::sc::detail::parseQubitPairs(AsmParser& parser) {
+/// Parses directed pairs, `[[a, b], [c, d]]`.
+static FailureOr<SmallVector<QubitPair>> parseQubitPairs(AsmParser& parser) {
   SmallVector<QubitPair> pairs;
   auto parsePair = [&]() -> ParseResult {
     const FailureOr<QubitPair> pair = parseQubitPair(parser);
@@ -165,10 +162,26 @@ FailureOr<SmallVector<QubitPair>> qcc::sc::detail::parseQubitPairs(AsmParser& pa
   return pairs;
 }
 
-void qcc::sc::detail::printQubitPairs(AsmPrinter& printer, ArrayRef<QubitPair> pairs) {
+/// Prints directed pairs, `[[a, b], [c, d]]`.
+static void printQubitPairs(AsmPrinter& printer, ArrayRef<QubitPair> pairs) {
   printer << "[";
   llvm::interleaveComma(pairs, printer, [&](QubitPair pair) { printQubitPair(printer, pair); });
   printer << "]";
+}
+
+//===----------------------------------------------------------------------===//
+// Generated code and registration
+//===----------------------------------------------------------------------===//
+
+#define GET_ATTRDEF_CLASSES
+#include "qcc/Dialect/SC/IR/SCAttrs.cpp.inc"
+
+// Lives here, next to the storage classes the attribute definitions bring along.
+void SCDialect::registerAttributes() {
+  addAttributes<
+#define GET_ATTRDEF_LIST
+#include "qcc/Dialect/SC/IR/SCAttrs.cpp.inc"
+      >();
 }
 
 //===----------------------------------------------------------------------===//
@@ -185,6 +198,15 @@ static LogicalResult verifyTime(function_ref<InFlightDiagnostic()> emitError, St
                                 std::optional<double> value) {
   if (value && (!std::isfinite(*value) || *value < 0.0)) {
     return emitError() << field << " must be a non-negative number of ns, got " << qcc::sc::formatNumber(*value);
+  }
+  return success();
+}
+
+/// A duration in ticks, if given, must be non-negative.
+static LogicalResult verifyDuration(function_ref<InFlightDiagnostic()> emitError, StringRef field,
+                                    std::optional<Ticks> value) {
+  if (value && *value < 0) {
+    return emitError() << field << " must be a non-negative number of ticks, got " << *value;
   }
   return success();
 }
@@ -228,14 +250,14 @@ static LogicalResult verifyQubit(function_ref<InFlightDiagnostic()> emitError, i
 //===----------------------------------------------------------------------===//
 
 LogicalResult SingleAttr::verify(function_ref<InFlightDiagnostic()> emitError, SingleGateKind kind,
-                                 OptionalNumber durationNs) {
-  return verifyTime(emitError, "duration_ns of '" + stringifySingleGateKind(kind).str() + "'", durationNs);
+                                 std::optional<Ticks> duration) {
+  return verifyDuration(emitError, "duration of '" + stringifySingleGateKind(kind).str() + "'", duration);
 }
 
 LogicalResult PairAttr::verify(function_ref<InFlightDiagnostic()> emitError, PairGateKind kind,
-                               OptionalNumber durationNs, ArrayRef<QubitPair> pairs) {
+                               std::optional<Ticks> duration, ArrayRef<QubitPair> pairs) {
   const StringRef name = stringifyPairGateKind(kind);
-  if (failed(verifyTime(emitError, "duration_ns of '" + name.str() + "'", durationNs))) {
+  if (failed(verifyDuration(emitError, "duration of '" + name.str() + "'", duration))) {
     return failure();
   }
 
@@ -253,8 +275,9 @@ LogicalResult PairAttr::verify(function_ref<InFlightDiagnostic()> emitError, Pai
 }
 
 LogicalResult ArchitectureAttr::verify(function_ref<InFlightDiagnostic()> emitError, int64_t numQubits,
-                                       ArrayRef<int64_t> inactive, ArrayRef<SingleAttr> single, ArrayRef<PairAttr> pair,
-                                       OptionalNumber measureNs, OptionalNumber resetNs) {
+                                       ArrayRef<int64_t> inactive, OptionalNumber timeUnitNs,
+                                       ArrayRef<SingleAttr> single, ArrayRef<PairAttr> pair,
+                                       std::optional<Ticks> measureDuration, std::optional<Ticks> resetDuration) {
   if (numQubits < 1) {
     return emitError() << "num_qubits must be positive, got " << numQubits;
   }
@@ -290,8 +313,19 @@ LogicalResult ArchitectureAttr::verify(function_ref<InFlightDiagnostic()> emitEr
     }
   }
 
-  if (failed(verifyTime(emitError, "measure_ns", measureNs)) || failed(verifyTime(emitError, "reset_ns", resetNs))) {
+  if (failed(verifyDuration(emitError, "measure_duration", measureDuration)) ||
+      failed(verifyDuration(emitError, "reset_duration", resetDuration))) {
     return failure();
+  }
+
+  if (timeUnitNs && (!std::isfinite(*timeUnitNs) || *timeUnitNs <= 0.0)) {
+    return emitError() << "time_unit_ns must be a positive number of ns, got " << formatNumber(*timeUnitNs);
+  }
+  const bool hasDuration = measureDuration || resetDuration ||
+                           llvm::any_of(single, [](SingleAttr gate) { return gate.getDuration().has_value(); }) ||
+                           llvm::any_of(pair, [](PairAttr gate) { return gate.getDuration().has_value(); });
+  if (hasDuration && !timeUnitNs) {
+    return emitError() << "durations are given in ticks, but time_unit_ns is missing";
   }
   return success();
 }
@@ -313,20 +347,20 @@ LogicalResult QubitCalAttr::verify(function_ref<InFlightDiagnostic()> emitError,
 }
 
 LogicalResult SingleCalAttr::verify(function_ref<InFlightDiagnostic()> emitError, SingleGateKind kind, int64_t qubit,
-                                    OptionalNumber fidelity, OptionalNumber durationNs, DictionaryAttr metrics) {
+                                    OptionalNumber fidelity, std::optional<Ticks> duration, DictionaryAttr metrics) {
   const std::string of = " of '" + stringifySingleGateKind(kind).str() + "' on qubit " + std::to_string(qubit);
   if (failed(verifyFidelity(emitError, "fidelity" + of, fidelity)) ||
-      failed(verifyTime(emitError, "duration_ns" + of, durationNs))) {
+      failed(verifyDuration(emitError, "duration" + of, duration))) {
     return failure();
   }
   return verifyMetrics(emitError, metrics);
 }
 
 LogicalResult PairCalAttr::verify(function_ref<InFlightDiagnostic()> emitError, PairGateKind kind, QubitPair pair,
-                                  OptionalNumber fidelity, OptionalNumber durationNs, DictionaryAttr metrics) {
+                                  OptionalNumber fidelity, std::optional<Ticks> duration, DictionaryAttr metrics) {
   const std::string of = " of '" + stringifyPairGateKind(kind).str() + "' on " + formatPair(pair);
   if (failed(verifyFidelity(emitError, "fidelity" + of, fidelity)) ||
-      failed(verifyTime(emitError, "duration_ns" + of, durationNs))) {
+      failed(verifyDuration(emitError, "duration" + of, duration))) {
     return failure();
   }
   return verifyMetrics(emitError, metrics);
@@ -401,6 +435,12 @@ LogicalResult qcc::sc::verifyCalibration(function_ref<InFlightDiagnostic()> emit
     }
   }
 
+  const bool hasDuration =
+      llvm::any_of(calibration.getSingle(), [](SingleCalAttr entry) { return entry.getDuration().has_value(); }) ||
+      llvm::any_of(calibration.getPair(), [](PairCalAttr entry) { return entry.getDuration().has_value(); });
+  if (hasDuration && !architecture.getTimeUnitNs()) {
+    return emitError() << "the calibration gives durations in ticks, but the architecture has no time_unit_ns";
+  }
   return success();
 }
 

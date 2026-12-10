@@ -1,4 +1,5 @@
-// Distances (hops along couplers) on a line and on a heavy-hex patch.
+// Distances on a line and on a heavy-hex patch: the number of couplers on a shortest path between two qubits, or `-` if
+// no path joins them.
 // RUN: qcc-opt %s --split-input-file --test-sc-device -o /dev/null | FileCheck %s
 
 // A line of five qubits.

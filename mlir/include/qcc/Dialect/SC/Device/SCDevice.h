@@ -38,12 +38,14 @@ namespace qcc::sc {
 /// single-qubit gate, a directed pair `[a, b]` for a two-qubit gate (`a` is its first operand). A gate is *available*
 /// at a location if it is native there and the location touches no inactive qubit.
 ///
+/// Durations are integer numbers of ticks, `timeUnitNs()` long.
+///
 /// Calibration answers are `std::nullopt` when the figure is missing: the device has no calibration, the calibration
 /// has no entry for the qubit or location, or the entry lacks the figure. Passes then count gates instead of
 /// estimating fidelity.
 class SCDevice {
 public:
-  /// From the `#sc.device` attr. Cannot fail: the attribute verifier already checked it.
+  /// From the `#sc.device` attr, which must have passed its verifier (as every attribute in parsed IR has).
   static SCDevice fromAttr(DeviceAttr attr);
 
   /// Looks up `qcc.device` on the module and checks that it is an `#sc.device`.
@@ -56,10 +58,7 @@ public:
   /// that needs the device.
   static mlir::FailureOr<SCDevice> fromParentModule(mlir::Operation* op, llvm::StringRef passName);
 
-  /// Parses a device file (see `qcc::parseDeviceFile`) that carries an `#sc.device`.
-  static mlir::FailureOr<SCDevice> fromFile(llvm::StringRef path, mlir::MLIRContext& ctx);
-
-  /// The `#sc.device` this device was built from.
+  /// This device as an `#sc.device` attribute.
   [[nodiscard]] DeviceAttr toAttr() const { return attr; }
 
   /// The same chip with `calibration` in place of the current one, if any. Shares the architecture with this device.
@@ -122,20 +121,23 @@ public:
   [[nodiscard]] llvm::ArrayRef<QubitPair> locations(PairGateKind kind) const;
 
   //===--------------------------------------------------------------------===//
-  // Durations, in ns: calibrated, else nominal
+  // Durations, in ticks: calibrated, else nominal
   //===--------------------------------------------------------------------===//
 
+  /// The length of a tick in ns. Given whenever some duration is.
+  [[nodiscard]] std::optional<double> timeUnitNs() const;
+
   /// The duration of `kind` on `qubit`. The gate must be available there.
-  [[nodiscard]] std::optional<double> durationNs(SingleGateKind kind, int64_t qubit) const;
+  [[nodiscard]] std::optional<Ticks> duration(SingleGateKind kind, int64_t qubit) const;
 
   /// The duration of `kind` on `[a, b]`. The gate must be available there.
-  [[nodiscard]] std::optional<double> durationNs(PairGateKind kind, int64_t a, int64_t b) const;
+  [[nodiscard]] std::optional<Ticks> duration(PairGateKind kind, int64_t a, int64_t b) const;
 
   /// The nominal duration of a measurement.
-  [[nodiscard]] std::optional<double> measureNs() const;
+  [[nodiscard]] std::optional<Ticks> measureDuration() const;
 
   /// The nominal duration of a reset.
-  [[nodiscard]] std::optional<double> resetNs() const;
+  [[nodiscard]] std::optional<Ticks> resetDuration() const;
 
   //===--------------------------------------------------------------------===//
   // Calibration
@@ -164,13 +166,16 @@ public:
   /// The fidelity of `kind` on `[a, b]`. The gate must be available there.
   [[nodiscard]] std::optional<double> fidelity(PairGateKind kind, int64_t a, int64_t b) const;
 
-  /// A free figure of `qubit`. `qubit` must exist.
+  // A *metric* is any other figure a vendor publishes, beyond the ones above (a readout error, leakage, ...). The
+  // calibration gives metrics by name, in the `metrics` of an entry.
+
+  /// The metric `name` of `qubit`. `qubit` must exist.
   [[nodiscard]] std::optional<double> metric(int64_t qubit, llvm::StringRef name) const;
 
-  /// A free figure of `kind` on `qubit`. The gate must be available there.
+  /// The metric `name` of `kind` on `qubit`. The gate must be available there.
   [[nodiscard]] std::optional<double> metric(SingleGateKind kind, int64_t qubit, llvm::StringRef name) const;
 
-  /// A free figure of `kind` on `[a, b]`. The gate must be available there.
+  /// The metric `name` of `kind` on `[a, b]`. The gate must be available there.
   [[nodiscard]] std::optional<double> metric(PairGateKind kind, int64_t a, int64_t b, llvm::StringRef name) const;
 
 private:

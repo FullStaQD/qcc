@@ -18,11 +18,11 @@ include "mlir/IR/AttrTypeBase.td"
 //===----------------------------------------------------------------------===//
 
 def SC_Dialect : Dialect {
-    let summary = "Superconducting devices: what the chip is and how well it performs today.";
+    let summary = "Superconducting quantum computers.";
     let description = [{
-        The `sc` dialect describes a superconducting quantum chip with the attribute `#sc.device`, which the module
-        carries as `qcc.device`. It has no operations: programs for a superconducting chip use the gates of `qref`,
-        `qcirc` or `qvec`, and the device lists which of these gate kinds are native.
+        The `sc` dialect holds what is specific to superconducting quantum computers. So far that is the description of
+        a chip, the attribute `#sc.device`, which the module carries as `qcc.device`. The device lists which QCC gate
+        kinds are native to the chip.
 
         A device has two parts:
 
@@ -31,12 +31,14 @@ def SC_Dialect : Dialect {
           qubit pairs they act on, and nominal durations.
         - The **calibration** (`#sc.calibration`, optional): how well the chip performs. It changes with every
           calibration run: T1, T2*, T2 echo and readout fidelity per qubit, fidelity and duration per gate and
-          location, the calibration's identifier and timestamp, and free numbers for anything else a vendor publishes.
+          location, the calibration's identifier and timestamp, and `metrics`, any other figure a vendor publishes
+          (a readout error, leakage, ...), by name.
 
         Conventions:
 
         - Qubits are numbered 0 to n-1, the hardware's qubit index. Inactive qubits keep their index.
-        - Times are in nanoseconds; every time field ends in `_ns`. Fidelities are fractions in [0, 1].
+        - Durations are integer numbers of ticks; the architecture gives the length of a tick, `time_unit_ns`.
+        - Other times (T1, T2) are in nanoseconds and end in `_ns`. Fidelities are fractions in [0, 1].
         - Every published T2 has its own field: T2* (`t2_star_ns`, Ramsey) and T2 echo (`t2_echo_ns`, Hahn echo).
         - Timestamps are ISO 8601 strings.
         - A two-qubit pair `[a, b]` means the gate with `a` as its first operand (control `a`, target `b` for `cx`). A
@@ -49,13 +51,13 @@ def SC_Dialect : Dialect {
 
         Example:
         ```mlir
-        #arch = #sc.architecture<num_qubits = 3, inactive = [2],
-          single = [#sc.single<sx, duration_ns = 40.0>],
-          pair = [#sc.pair<cz, duration_ns = 60.0, pairs = [[0, 1], [1, 0], [1, 2], [2, 1]]>],
-          measure_ns = 1500.0>
+        #arch = #sc.architecture<num_qubits = 3, inactive = [2], time_unit_ns = 1.0,
+          single = [#sc.single<sx, duration = 40>],
+          pair = [#sc.pair<cz, duration = 60, pairs = [[0, 1], [1, 0], [1, 2], [2, 1]]>],
+          measure_duration = 1500>
         #cal = #sc.calibration<id = "run-17", timestamp = "2026-11-10T05:42:17Z",
           qubits = [#sc.qubit_cal<0, t1_ns = 41200.0, t2_echo_ns = 38800.0, readout_fidelity = 0.962>],
-          pair = [#sc.pair_cal<cz, [0, 1], fidelity = 0.9912, duration_ns = 56.0>]>
+          pair = [#sc.pair_cal<cz, [0, 1], fidelity = 0.9912, duration = 56>]>
         module attributes {qcc.device = #sc.device<name = "toy", architecture = #arch, calibration = #cal>} {}
         ```
     }];
@@ -66,7 +68,6 @@ def SC_Dialect : Dialect {
     let useDefaultAttributePrinterParser = 1;
 
     let extraClassDeclaration = [{
-        /// Registers the dialect's attributes (implemented next to the attribute definitions).
         void registerAttributes();
     }];
 }

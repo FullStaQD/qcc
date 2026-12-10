@@ -13,7 +13,6 @@
 
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/Diagnostics.h"
-#include "mlir/IR/DialectRegistry.h"
 #include "mlir/Pass/Pass.h"
 #include "mlir/Pass/PassRegistry.h"
 #include "mlir/Support/LLVM.h"
@@ -34,9 +33,11 @@ using namespace qcc::sc;
 
 namespace {
 
-/// Prints what `SCDevice` answers for the device of the module, so that lit tests can check it. If the module also
-/// carries a `#sc.calibration` as `test.calibration`, prints the device with that calibration in place of its own as
-/// well, and whether the two share the architecture.
+/// Prints what `SCDevice` answers for the device of the module, so that lit tests can check it.
+///
+/// A device has one calibration. To test replacing it, a module may carry a second `#sc.calibration` as the
+/// attribute `test.calibration`: the pass then also prints the device with that calibration in place of its own, and
+/// whether the two devices share the architecture.
 struct TestSCDevice final : PassWrapper<TestSCDevice, OperationPass<ModuleOp>> {
   MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(TestSCDevice)
 
@@ -46,20 +47,12 @@ struct TestSCDevice final : PassWrapper<TestSCDevice, OperationPass<ModuleOp>> {
   [[nodiscard]] StringRef getArgument() const final { return "test-sc-device"; }
   [[nodiscard]] StringRef getDescription() const final { return "Print what SCDevice answers for the module's device"; }
 
-  void getDependentDialects(DialectRegistry& registry) const final {
-    // A device file parsed during the pass holds `qcc.device` and `sc` attributes.
-    registry.insert<QccDialect, SCDialect>();
-  }
-
-  Option<std::string> file{*this, "file",
-                           llvm::cl::desc("Read the device from this device file instead of the module")};
-  ListOption<std::string> metrics{*this, "metrics", llvm::cl::desc("Names of free figures to print where present")};
+  ListOption<std::string> metrics{*this, "metrics", llvm::cl::desc("Names of metrics to print where present")};
 
 protected:
   void runOnOperation() final {
     ModuleOp module = getOperation();
-    FailureOr<SCDevice> device =
-        file.empty() ? SCDevice::fromModule(module) : SCDevice::fromFile(file, *module.getContext());
+    FailureOr<SCDevice> device = SCDevice::fromModule(module);
     if (failed(device)) {
       return signalPassFailure();
     }
@@ -81,9 +74,9 @@ protected:
 private:
   static std::string format(std::optional<double> value) { return value ? formatNumber(*value) : std::string("none"); }
 
-  static std::string format(std::optional<int64_t> value) { return value ? std::to_string(*value) : "-"; }
+  static std::string format(std::optional<int64_t> value) { return value ? std::to_string(*value) : "none"; }
 
-  /// Prints the free figures among `metrics` that `lookUp` finds.
+  /// Prints the metrics among `metrics` that `lookUp` finds.
   void printMetrics(llvm::function_ref<std::optional<double>(StringRef)> lookUp) {
     for (const std::string& name : metrics) {
       if (const std::optional<double> value = lookUp(name)) {
@@ -114,13 +107,15 @@ private:
     for (int64_t a = 0; a < numQubits; ++a) {
       os << "  " << a << ":";
       for (int64_t b = 0; b < numQubits; ++b) {
-        os << " " << format(device.distance(a, b));
+        const std::optional<int64_t> hops = device.distance(a, b);
+        os << " " << (hops ? std::to_string(*hops) : "-");
       }
       os << "\n";
     }
 
-    os << "measure_ns: " << format(device.measureNs()) << "\n";
-    os << "reset_ns: " << format(device.resetNs()) << "\n";
+    os << "time_unit_ns: " << format(device.timeUnitNs()) << "\n";
+    os << "measure_duration: " << format(device.measureDuration()) << "\n";
+    os << "reset_duration: " << format(device.resetDuration()) << "\n";
     if (device.hasCalibration()) {
       os << "calibration: \"" << device.calibrationId() << "\" at \"" << device.calibrationTimestamp() << "\"\n";
     } else {
@@ -148,7 +143,7 @@ private:
           os << "not available\n";
           continue;
         }
-        os << "duration_ns = " << format(device.durationNs(kind, qubit))
+        os << "duration = " << format(device.duration(kind, qubit))
            << ", fidelity = " << format(device.fidelity(kind, qubit));
         printMetrics([&](StringRef name) { return device.metric(kind, qubit, name); });
         os << "\n";
@@ -173,7 +168,7 @@ private:
       for (const QubitPair pair : device.locations(kind)) {
         const auto [a, b] = pair;
         os << "  " << stringifyEnum(kind) << " on [" << a << ", " << b
-           << "]: duration_ns = " << format(device.durationNs(kind, a, b))
+           << "]: duration = " << format(device.duration(kind, a, b))
            << ", fidelity = " << format(device.fidelity(kind, a, b));
         printMetrics([&](StringRef name) { return device.metric(kind, a, b, name); });
         os << "\n";

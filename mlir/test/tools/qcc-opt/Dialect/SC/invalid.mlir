@@ -49,24 +49,33 @@
 
 // -----
 
-// expected-error @+1 {{duration_ns of 'sx' must be a non-negative number of ns, got -40.0}}
-#single = #sc.single<sx, duration_ns = -40.0>
+// expected-error @+1 {{duration of 'sx' must be a non-negative number of ticks, got -40}}
+#single = #sc.single<sx, duration = -40>
 
 // -----
 
-// expected-error @+1 {{duration_ns of 'cz' must be a non-negative number of ns, got -60.0}}
-#pair = #sc.pair<cz, duration_ns = -60.0, pairs = [[0, 1]]>
+// expected-error @+1 {{duration of 'cz' must be a non-negative number of ticks, got -60}}
+#pair = #sc.pair<cz, duration = -60, pairs = [[0, 1]]>
 
 // -----
 
-// expected-error @+1 {{measure_ns must be a non-negative number of ns, got -1500.0}}
-#arch = #sc.architecture<num_qubits = 1, measure_ns = -1500.0>
+// expected-error @+1 {{measure_duration must be a non-negative number of ticks, got -1500}}
+#arch = #sc.architecture<num_qubits = 1, time_unit_ns = 1.0, measure_duration = -1500>
 
 // -----
 
-// expected-error @+1 {{reset_ns must be a non-negative number of ns, got -0.5}}
-#arch = #sc.architecture<num_qubits = 1, reset_ns = -0.5>
+// expected-error @+1 {{reset_duration must be a non-negative number of ticks, got -1}}
+#arch = #sc.architecture<num_qubits = 1, time_unit_ns = 1.0, reset_duration = -1>
 
+// -----
+
+// expected-error @+1 {{time_unit_ns must be a positive number of ns, got 0.0}}
+#arch = #sc.architecture<num_qubits = 1, time_unit_ns = 0.0>
+
+// -----
+
+// expected-error @+1 {{durations are given in ticks, but time_unit_ns is missing}}
+#arch = #sc.architecture<num_qubits = 1, single = [#sc.single<sx, duration = 40>]>
 
 // -----
 
@@ -99,8 +108,8 @@
 
 // -----
 
-// expected-error @+1 {{duration_ns of 'sx' on qubit 0 must be a non-negative number of ns, got -40.0}}
-#single = #sc.single_cal<sx, 0, duration_ns = -40.0>
+// expected-error @+1 {{duration of 'sx' on qubit 0 must be a non-negative number of ticks, got -40}}
+#single = #sc.single_cal<sx, 0, duration = -40>
 
 // -----
 
@@ -109,14 +118,20 @@
 
 // -----
 
-// expected-error @+1 {{duration_ns of 'cz' on [0, 1] must be a non-negative number of ns, got -56.0}}
-#pair = #sc.pair_cal<cz, [0, 1], duration_ns = -56.0>
+// expected-error @+1 {{duration of 'cz' on [0, 1] must be a non-negative number of ticks, got -56}}
+#pair = #sc.pair_cal<cz, [0, 1], duration = -56>
 
 // -----
 
 // expected-error @+2 {{metric 'leakage' is given twice}}
 // expected-error @+1 {{failed to parse SC_PairCalAttr parameter 'metrics'}}
 #pair = #sc.pair_cal<cz, [0, 1], metrics = {leakage = 0.1, leakage = 0.2}>
+
+// -----
+
+// expected-error @+2 {{expected a number, got true}}
+// expected-error @+1 {{failed to parse SC_QubitCalAttr parameter 'readout_fidelity'}}
+#qubit = #sc.qubit_cal<0, readout_fidelity = true>
 
 // -----
 
@@ -189,3 +204,10 @@
 #arch = #sc.architecture<num_qubits = 1>
 // expected-error @+1 {{name must not be empty}}
 #device = #sc.device<name = "", architecture = #arch>
+
+// -----
+
+#arch = #sc.architecture<num_qubits = 2, pair = [#sc.pair<cz, pairs = [[0, 1]]>]>
+#cal = #sc.calibration<id = "c", timestamp = "t", pair = [#sc.pair_cal<cz, [0, 1], duration = 56>]>
+// expected-error @+1 {{the calibration gives durations in ticks, but the architecture has no time_unit_ns}}
+#device = #sc.device<name = "d", architecture = #arch, calibration = #cal>
