@@ -289,7 +289,7 @@ private:
   /// The records without `magic.garbage_result`. They come first.
   int64_t numProgramBits = 0;
 
-  /// A string buffer to write the main part of the program to. We write to with via `body`. We need it because the
+  /// A string buffer to write the main part of the program to. We write to it via `body`. We need it because the
   /// header must be written first but contains info only known later in the walk through the IR. We also need it to
   /// guarantee that nothing is written out on error.
   std::string bodyText;
