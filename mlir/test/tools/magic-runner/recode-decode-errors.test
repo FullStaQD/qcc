@@ -1,13 +1,10 @@
-# `magic-runner` rejects a statement that finds its ion in the wrong state. The exporter cannot write such a program,
-# so the test brings its own.
+# The exporter cannot write these invalid programs, so the test brings its own.
 
 # RUN: split-file %s %t
 
-# Every ion starts active; the line number counts within the program.
 # RUN: not magic-runner --file %t/decode.txt --device %t/device.mlir 2>&1 | FileCheck %s --check-prefix=CHECK-DECODE
 # CHECK-DECODE: magic-runner: error: program:6: 'decode q[0]': the ion is already active
 
-# The first recode switches the ion off, the second finds it inactive.
 # RUN: not magic-runner --file %t/recode.txt --device %t/device.mlir 2>&1 | FileCheck %s --check-prefix=CHECK-RECODE
 # CHECK-RECODE: magic-runner: error: program:7: 'recode q[0]': the ion is already inactive
 
