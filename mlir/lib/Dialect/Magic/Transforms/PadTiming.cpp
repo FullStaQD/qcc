@@ -40,7 +40,7 @@ static void pad(OpBuilder& builder, TypedValue<IonChainType> chain, Ticks ticks)
   Operation* first = nullptr;
 
   if (!active.empty()) {
-    first = RecodeOp::create(builder, loc, padded, active);
+    first = TranscodeOp::create(builder, loc, padded, active);
     padded = first->getResult(0);
   }
 
@@ -51,7 +51,7 @@ static void pad(OpBuilder& builder, TypedValue<IonChainType> chain, Ticks ticks)
 
   padded = delay;
   if (!active.empty()) {
-    padded = RecodeOp::create(builder, loc, padded, active);
+    padded = TranscodeOp::create(builder, loc, padded, active);
   }
 
   chain.replaceAllUsesExcept(padded, first);

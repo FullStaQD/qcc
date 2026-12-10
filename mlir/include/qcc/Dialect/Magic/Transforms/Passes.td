@@ -17,7 +17,8 @@ def MagicLayer : Pass<"magic-layer", "mlir::func::FuncOp"> {
 
   let description = [{
       A scheduler for the gates the conversion into `magic` emits: `zxz`, `rz`, `active_zz` and `inter_trap_zz` (rejects
-      other magic ops). It runs before shuttles, swaps and recodes exist, so every ion is active and stays in the trap.
+      other magic ops). It runs before any `magic.shuttle`, `magic.swap` or `magic.transcode` ops are inserted, so every
+      ion is still active and in the trap `magic.init` put it in.
 
       The gates are replaced by a sequence of *layers*, emitted right behind `magic.init`:
 
@@ -79,7 +80,7 @@ def MagicShuttleInterTrapZZ : Pass<"magic-shuttle-inter-trap-zz", "mlir::func::F
       little capacity) it uses the swap-and-shuttle variant towards a trap with a free slot. It fails if both traps
       are full.
 
-      An inactive ion of the `active_zz` pair is recoded before the shuttles and back after them.
+      An inactive ion of the `active_zz` pair is transcoded before the shuttles and back after them.
   }];
 
   let dependentDialects = ["qcc::magic::MagicDialect"];
@@ -90,24 +91,24 @@ def MagicCompileSwap : Pass<"magic-compile-swap", "mlir::func::FuncOp"> {
 
   let description = [{
       `swap(a, b)` becomes three CNOTs which are then further decomposed into `active_zz` and single qubit gates. If
-      some of the two participating ions are not already active a recode sandwich is applied to the whole decomposition
-      in order to enable the `active_zz` ops.
+      some of the two participating ions are not already active a transcode sandwich is applied to the whole
+      decomposition in order to enable the `active_zz` ops.
   }];
 
   let dependentDialects = ["qcc::magic::MagicDialect"];
 }
 
 def MagicCompileActiveZZTrivially : Pass<"magic-compile-active-zz-trivially", "mlir::func::FuncOp"> {
-  let summary = "Lowers every `magic.active_zz` pair by pair to recodes and delays.";
+  let summary = "Lowers every `magic.active_zz` pair by pair to transcodes and delays.";
 
   let description = [{
       For every nonzero entry `A_ij` (`i < j`, row-major order) of an `active_zz` synthesize the corresponding RZZ gate
       in a straightforward way:
 
-      1. `recode` to ensure only the two relevant ions are active,
+      1. `transcode` to ensure only the two relevant ions are active,
       2. if `A_ij > 0`: Do an X-flip on ion `i` (`sym_zxz(z = 0, x = pi)`)
       3. `delay` for `t = |A_ij| / J_ij` seconds, rounded to the nearest tick of the device's time unit,
-      4. Do the X-flip again if it was needed in step 2 and recode back.
+      4. Do the X-flip again if it was needed in step 2 and transcode back.
 
       `J` is the device's coupling matrix for the number of ions present in the trap (active and inactive), indexed by
       the chain positions of the pair.
@@ -190,7 +191,7 @@ def MagicPadTiming : Pass<"magic-pad-timing", "mlir::func::FuncOp"> {
       Every trap has its own clock: the `delay` ticks spent on its chain since the program start. A `shuttle` is a sync
       point for its two traps, which must have spent the same time when it happens. Where they have not, the trap that
       is behind gets the padding right before the shuttle. Padding means adding a `magic.delay`, possibly wrapped in a
-      recode sandwich to make sure no ions are active during the `magic.delay`.
+      transcode sandwich to make sure no ions are active during the `magic.delay`.
 
       Traps that take no part in a shuttle are left alone.
   }];

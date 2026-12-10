@@ -412,7 +412,7 @@ static FailureOr<Program> analyzeBlock(Block& block, StringRef passName) {
 namespace {
 
 /// Emits the layers right behind `magic.init` and keeps the current chain value per trap: every emitted op continues
-/// the chain of its trap. Without shuttles every ion stays in the trap `magic.init` puts it in, and without recodes
+/// the chain of its trap. Without shuttles every ion stays in the trap `magic.init` puts it in, and without transcodes
 /// every ion stays active.
 class LayerEmitter {
 public:

@@ -1,0 +1,30 @@
+# The exporter cannot write these invalid programs, so the test brings its own.
+
+# RUN: split-file %s %t
+
+# RUN: not magic-runner --file %t/decode.txt --device %t/device.mlir 2>&1 | FileCheck %s --check-prefix=CHECK-DECODE
+# CHECK-DECODE: magic-runner: error: program:6: 'decode q[0]': the ion is already active
+
+# RUN: not magic-runner --file %t/recode.txt --device %t/device.mlir 2>&1 | FileCheck %s --check-prefix=CHECK-RECODE
+# CHECK-RECODE: magic-runner: error: program:7: 'recode q[0]': the ion is already inactive
+
+#--- device.mlir
+module attributes {qcc.device = #magic.device<name = "one-trap-1", time_unit_ns = 500, traps = [
+  #magic.trap<capacity = 1, couplings = [dense<0.0> : tensor<1x1xf64>]>]>} {}
+
+#--- decode.txt
+// capacities (1)
+// occupancies (1)
+// ion-bit map [0]
+creg c[1];
+qreg q[1];
+decode q[0];
+
+#--- recode.txt
+// capacities (1)
+// occupancies (1)
+// ion-bit map [0]
+creg c[1];
+qreg q[1];
+recode q[0];
+recode q[0];

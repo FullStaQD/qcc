@@ -21,9 +21,9 @@ func.func @pad_before_shuttle() {
 
 // CHECK:      %[[INIT:.*]]:2 = magic.init : !chain, !chain1
 // CHECK-NEXT: %[[A1:.*]] = magic.delay %[[INIT]]#0 {ticks = 2491 : i64} : !chain
-// CHECK-NEXT: %[[B1:.*]] = magic.recode %[[INIT]]#1 : !chain1 -> !chain2
+// CHECK-NEXT: %[[B1:.*]] = magic.transcode %[[INIT]]#1 : !chain1 -> !chain2
 // CHECK-NEXT: %[[B2:.*]] = magic.delay %[[B1]] {ticks = 2491 : i64} : !chain2
-// CHECK-NEXT: %[[B3:.*]] = magic.recode %[[B2]] : !chain2 -> !chain1
+// CHECK-NEXT: %[[B3:.*]] = magic.transcode %[[B2]] : !chain2 -> !chain1
 // CHECK-NEXT: %[[A2:.*]], %[[B4:.*]] = magic.shuttle %[[A1]], %[[B3]] : !chain, !chain1 -> !chain3, !chain4
 // CHECK-NEXT: %[[B5:.*]] = magic.delay %[[B4]] {ticks = 4982 : i64} : !chain4
 // CHECK-NEXT: magic.mzd %[[A2]] : !chain3 -> i1
@@ -54,14 +54,14 @@ func.func @uninvolved_trap() {
 
 // CHECK:      %[[INIT:.*]]:3 = magic.init
 // CHECK-NEXT: %[[A1:.*]] = magic.delay %[[INIT]]#0 {ticks = 5 : i64}
-// CHECK-NEXT: %[[B1:.*]] = magic.recode %[[INIT]]#1
+// CHECK-NEXT: %[[B1:.*]] = magic.transcode %[[INIT]]#1
 // CHECK-NEXT: %[[B2:.*]] = magic.delay %[[B1]] {ticks = 5 : i64}
-// CHECK-NEXT: %[[B3:.*]] = magic.recode %[[B2]]
+// CHECK-NEXT: %[[B3:.*]] = magic.transcode %[[B2]]
 // CHECK-NEXT: %[[A2:.*]], %[[B4:.*]] = magic.shuttle %[[A1]], %[[B3]]
 // CHECK-NEXT: %[[B5:.*]] = magic.delay %[[B4]] {ticks = 7 : i64}
-// CHECK-NEXT: %[[A3:.*]] = magic.recode %[[A2]]
+// CHECK-NEXT: %[[A3:.*]] = magic.transcode %[[A2]]
 // CHECK-NEXT: %[[A4:.*]] = magic.delay %[[A3]] {ticks = 7 : i64}
-// CHECK-NEXT: %[[A5:.*]] = magic.recode %[[A4]]
+// CHECK-NEXT: %[[A5:.*]] = magic.transcode %[[A4]]
 // CHECK-NEXT: %[[B6:.*]], %[[A6:.*]] = magic.shuttle %[[B5]], %[[A5]]
 // CHECK-NEXT: magic.mzd %[[A6]]
 // CHECK-NEXT: magic.mzd %[[B6]]

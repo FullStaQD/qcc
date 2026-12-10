@@ -34,7 +34,7 @@ namespace qcc::magic {
 #define GEN_PASS_DEF_MAGICCOMPILEACTIVEZZTRIVIALLY
 #include "qcc/Dialect/Magic/Transforms/Passes.h.inc"
 
-/// Replaces `op` by one recode / delay / recode sequence per nonzero pair of its matrix.
+/// Replaces `op` by one transcode / delay / transcode sequence per nonzero pair of its matrix.
 static void compileTrivially(ActiveZZOp op, const MagicDevice& device) {
   const IonChainType type = op.getChainIn().getType();
   const TrapId trap = type.getTrap();
@@ -67,7 +67,7 @@ static void compileTrivially(ActiveZZOp op, const MagicDevice& device) {
       SmallVector<int64_t> others;
       llvm::copy_if(active, std::back_inserter(others), [&](int64_t ion) { return ion != ionA && ion != ionB; });
       if (!others.empty()) {
-        chain = RecodeOp::create(builder, loc, chain, others);
+        chain = TranscodeOp::create(builder, loc, chain, others);
       }
 
       // A delay of t seconds is an `active_zz` with angles -t*J.
@@ -83,7 +83,7 @@ static void compileTrivially(ActiveZZOp op, const MagicDevice& device) {
       }
 
       if (!others.empty()) {
-        chain = RecodeOp::create(builder, loc, chain, others);
+        chain = TranscodeOp::create(builder, loc, chain, others);
       }
     }
   }
