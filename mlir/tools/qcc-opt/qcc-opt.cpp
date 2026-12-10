@@ -7,6 +7,7 @@
 //
 // ===----------------------------------------------------------------------===//
 
+#include "qcc/Config/Config.h"
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
 #include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
 #include "qcc/Conversion/OQ3ToQRef/OQ3ToQRef.h"
@@ -30,21 +31,24 @@
 #include "mlir/Dialect/Affine/Transforms/Passes.h"
 #include "mlir/Dialect/Bufferization/Transforms/Passes.h"
 #include "mlir/Dialect/Linalg/Passes.h"
-#include "mlir/Dialect/MemRef/Transforms/Passes.h"
 #include "mlir/Dialect/SCF/Transforms/Passes.h"
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "mlir/Transforms/Passes.h"
 
+#if QCC_INCLUDE_TESTS
 namespace qcc::test {
 void registerTestDialect(mlir::DialectRegistry& registry);
 } // namespace qcc::test
+#endif
 
 int main(int argc, char** argv) {
   mlir::DialectRegistry registry;
   qcc::registerAllDialects(registry);
+#if QCC_INCLUDE_TESTS
   qcc::test::registerTestDialect(registry);
+#endif
 
   // Builtin passes:
   mlir::registerCanonicalizerPass();

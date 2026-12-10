@@ -146,6 +146,9 @@ The unit tests need LLVM's gtest library (`llvm_gtest`).
 LLVM build trees provide it, LLVM installs only if LLVM was configured with `-DLLVM_INSTALL_GTEST=ON`.
 Otherwise the unit tests are skipped with a CMake warning (see the `QCC_INCLUDE_UNITTESTS` option).
 
+Configuring with `-DQCC_INCLUDE_TESTS=OFF` leaves out all tests, the unit tests included. Tools like `qcc-opt` then also
+leave out the `test` dialect (`mlir/test/lib/`).
+
 ---
 
 ## Docs
