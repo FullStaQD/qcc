@@ -16,21 +16,16 @@
 #include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/Dialect.h"               // IWYU pragma: keep
 #include "mlir/IR/DialectImplementation.h" // IWYU pragma: keep
-#include "mlir/IR/OpImplementation.h"
 #include "mlir/Support/LLVM.h"
 
-#include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/Hashing.h"
-#include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/STLFunctionalExtras.h"
-#include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/bit.h"
 #include "llvm/Support/LogicalResult.h"
 
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <type_traits>
 #include <utility>
 
 //===----------------------------------------------------------------------===//
@@ -47,6 +42,9 @@ namespace qcc::sc {
 
 /// A directed qubit pair `[a, b]`: a two-qubit gate with `a` as its first operand and `b` as its second.
 using QubitPair = std::pair<int64_t, int64_t>;
+
+/// Integer multiples of the architecture's `time_unit_ns`, the unit of every duration.
+using Ticks = int64_t;
 
 /// An optional real number as an attribute parameter: a `std::optional<double>` that attribute storage can hash
 /// (LLVM hashes no `double`). The attributes' getters return a plain `std::optional<double>`.
@@ -75,52 +73,10 @@ inline llvm::hash_code hash_value(const OptionalNumber& number) {
   return number ? llvm::hash_combine(true, llvm::bit_cast<uint64_t>(*number)) : llvm::hash_value(false);
 }
 
-/// `value` in its shortest form that reads back exactly, always with a decimal point: `40.0`, `0.9912`, `1.5e-05`.
+/// `value` in its shortest form that reads back exactly, always with a decimal point: `40.0`, `0.9912`, `1.0e-05`.
 std::string formatNumber(double value);
 
 } // namespace qcc::sc
-
-namespace qcc::sc::detail {
-
-/// Parses a real number (an integer literal is read as a real too).
-mlir::FailureOr<double> parseNumber(mlir::AsmParser& parser);
-
-/// Prints `value` as `formatNumber` writes it.
-void printNumber(mlir::AsmPrinter& printer, double value);
-
-/// Parses free figures, `{name = 0.5, other = 1.0}`, into a dictionary of `f64` float attributes.
-mlir::FailureOr<mlir::DictionaryAttr> parseMetrics(mlir::AsmParser& parser);
-
-/// Prints free figures as `parseMetrics` reads them.
-void printMetrics(mlir::AsmPrinter& printer, mlir::DictionaryAttr metrics);
-
-/// Parses a directed pair, `[a, b]`.
-mlir::FailureOr<QubitPair> parseQubitPair(mlir::AsmParser& parser);
-
-/// Prints a directed pair, `[a, b]`.
-void printQubitPair(mlir::AsmPrinter& printer, QubitPair pair);
-
-/// Parses directed pairs, `[[a, b], [c, d]]`.
-mlir::FailureOr<llvm::SmallVector<QubitPair>> parseQubitPairs(mlir::AsmParser& parser);
-
-/// Prints directed pairs, `[[a, b], [c, d]]`.
-void printQubitPairs(mlir::AsmPrinter& printer, llvm::ArrayRef<QubitPair> pairs);
-
-/// Prints `[a, b, c]` for an `SC_ArrayParameter`: integers as such, attributes in full (`#sc.single<...>`) or as an
-/// alias.
-template <typename T> void printArray(mlir::AsmPrinter& printer, llvm::ArrayRef<T> elements) {
-  printer << "[";
-  llvm::interleaveComma(elements, printer, [&](const T& element) {
-    if constexpr (std::is_base_of_v<mlir::Attribute, T>) {
-      printer.printAttribute(element);
-    } else {
-      printer << element;
-    }
-  });
-  printer << "]";
-}
-
-} // namespace qcc::sc::detail
 
 #define GET_ATTRDEF_CLASSES
 #include "qcc/Dialect/SC/IR/SCAttrs.h.inc"
@@ -128,8 +84,8 @@ template <typename T> void printArray(mlir::AsmPrinter& printer, llvm::ArrayRef<
 namespace qcc::sc {
 
 /// Verifies that `calibration` fits `architecture`: every qubit it names exists, every gate it calibrates is native,
-/// every pair it calibrates is listed for its gate, and no entry is given twice. `#sc.device` calls this from its
-/// verifier, and `SCDevice` when it swaps in a new calibration.
+/// every pair it calibrates is listed for its gate, and the architecture gives a time unit if the calibration gives
+/// durations. `#sc.device` calls this from its verifier, and `SCDevice` when it swaps in a new calibration.
 llvm::LogicalResult verifyCalibration(llvm::function_ref<mlir::InFlightDiagnostic()> emitError,
                                       ArchitectureAttr architecture, CalibrationAttr calibration);
 

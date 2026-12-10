@@ -19,40 +19,47 @@ include "mlir/IR/AttrTypeBase.td"
 // Parameters
 //===----------------------------------------------------------------------===//
 
-// An optional real number (a time in ns, a fidelity, ...). Printed in its shortest form that reads back exactly, so
-// `40.0` prints as `40.0` and `0.9912` as `0.9912`.
+// The parsers and printers named here are defined in `SCAttrs.cpp`, before the generated code.
+
+// An optional real number (a time in ns, a fidelity, ...), written as a decimal or an integer literal. Printed in its
+// shortest form that reads back exactly, always with a decimal point: `40` prints as `40.0`, `0.9912` as `0.9912`.
 class SC_NumberParameter<string desc>
     : AttrOrTypeParameter<"::qcc::sc::OptionalNumber", desc, "std::optional<double>"> {
   let defaultValue = "::qcc::sc::OptionalNumber()";
   let comparator = "::qcc::sc::OptionalNumber($_lhs) == ::qcc::sc::OptionalNumber($_rhs)";
-  let parser = "::qcc::sc::detail::parseNumber($_parser)";
-  let printer = "::qcc::sc::detail::printNumber($_printer, *$_self)";
+  let parser = "parseNumber($_parser)";
+  let printer = "$_printer << ::qcc::sc::formatNumber(*$_self)";
 }
 
-// Free figures by name, `{leakage = 0.0021, ...}`: a dictionary of `f64` float attributes.
-def SC_MetricsParameter : OptionalParameter<"::mlir::DictionaryAttr",
-                                            "free figures by name, as f64 float attributes"> {
-  let parser = "::qcc::sc::detail::parseMetrics($_parser)";
-  let printer = "::qcc::sc::detail::printMetrics($_printer, $_self)";
+// An optional duration in ticks of the architecture's `time_unit_ns`: an integer.
+class SC_DurationParameter<string desc> : OptionalParameter<"std::optional<::qcc::sc::Ticks>", desc> {
+  let parser = "::mlir::FieldParser<::qcc::sc::Ticks>::parse($_parser)";
+  let printer = "$_printer << *$_self";
+}
+
+// Figures by name beyond the named fields, `{leakage = 0.0021, ...}`: a dictionary of `f64` float attributes.
+def SC_MetricsParameter : OptionalParameter<"::mlir::DictionaryAttr", "figures by name, as f64 float attributes"> {
+  let parser = "parseMetrics($_parser)";
+  let printer = "printMetrics($_printer, $_self)";
 }
 
 // One directed qubit pair, `[a, b]`.
 class SC_QubitPairParameter<string desc> : AttrOrTypeParameter<"::qcc::sc::QubitPair", desc> {
-  let parser = "::qcc::sc::detail::parseQubitPair($_parser)";
-  let printer = "::qcc::sc::detail::printQubitPair($_printer, $_self)";
+  let parser = "parseQubitPair($_parser)";
+  let printer = "printQubitPair($_printer, $_self)";
 }
 
 // Directed qubit pairs, `[[a, b], [c, d], ...]`.
 class SC_QubitPairsParameter<string desc> : ArrayRefParameter<"::qcc::sc::QubitPair", desc> {
-  let parser = "::qcc::sc::detail::parseQubitPairs($_parser)";
-  let printer = "::qcc::sc::detail::printQubitPairs($_printer, $_self)";
+  let parser = "parseQubitPairs($_parser)";
+  let printer = "printQubitPairs($_printer, $_self)";
 }
 
 // An optional array, `[a, b, c]`, empty by default. The elements are printed in full (`#sc.single<...>`, not
-// `<...>`), so a device reads the same before and after a round trip.
+// `<...>`), so that a device file prints back as it is written.
 class SC_ArrayParameter<string element, string desc> : OptionalArrayRefParameter<element, desc> {
   let parser = "::qcc::detail::parseArray<" # element # ">($_parser)";
-  let printer = "::qcc::sc::detail::printArray($_printer, $_self)";
+  let printer = "::qcc::detail::printArray</*Qualified=*/true>($_printer, $_self)";
 }
 
 //===----------------------------------------------------------------------===//
@@ -67,43 +74,43 @@ def SC_SingleAttr : SC_Attr<"Single", "single"> {
   let summary = "A native single-qubit gate";
   let description = [{
         A native single-qubit gate of a superconducting chip: a QCC gate kind, available on every active qubit, and
-        its nominal duration in nanoseconds.
+        its nominal duration in ticks of the architecture's `time_unit_ns`.
 
         Example:
         ```mlir
-        #sc.single<sx, duration_ns = 40.0>
+        #sc.single<sx, duration = 40>
         ```
     }];
 
   let parameters = (ins
     "::qcc::SingleGateKind":$kind,
-    SC_NumberParameter<"nominal duration in ns">:$duration_ns
+    SC_DurationParameter<"nominal duration in ticks">:$duration
   );
 
-  let assemblyFormat = "`<` $kind (`,` struct($duration_ns)^)? `>`";
+  let assemblyFormat = "`<` $kind (`,` struct($duration)^)? `>`";
   let genVerifyDecl = 1;
 }
 
 def SC_PairAttr : SC_Attr<"Pair", "pair"> {
   let summary = "A native two-qubit gate and the directed qubit pairs it acts on";
   let description = [{
-        A native two-qubit gate of a superconducting chip: a QCC gate kind, its nominal duration in nanoseconds and
-        the directed qubit pairs it acts on. `[a, b]` means the gate with `a` as its first operand. A gate that works
-        both ways lists both directions.
+        A native two-qubit gate of a superconducting chip: a QCC gate kind, its nominal duration in ticks and the
+        directed qubit pairs it acts on. `[a, b]` means the gate with `a` as its first operand. A gate that works both
+        ways lists both directions.
 
         Example:
         ```mlir
-        #sc.pair<cz, duration_ns = 60.0, pairs = [[0, 1], [1, 0]]>
+        #sc.pair<cz, duration = 60, pairs = [[0, 1], [1, 0]]>
         ```
     }];
 
   let parameters = (ins
     "::qcc::PairGateKind":$kind,
-    SC_NumberParameter<"nominal duration in ns">:$duration_ns,
+    SC_DurationParameter<"nominal duration in ticks">:$duration,
     SC_QubitPairsParameter<"the directed pairs the gate acts on">:$pairs
   );
 
-  let assemblyFormat = "`<` $kind `,` struct($duration_ns, $pairs) `>`";
+  let assemblyFormat = "`<` $kind `,` struct($duration, $pairs) `>`";
   let genVerifyDecl = 1;
 }
 
@@ -115,27 +122,30 @@ def SC_ArchitectureAttr : SC_Attr<"Architecture", "architecture"> {
         - `num_qubits`: the qubits are numbered 0 to `num_qubits` - 1, the hardware's qubit index.
         - `inactive`: qubits that cannot hold program qubits. They keep their index; pairs that touch them may be
           listed and are ignored.
+        - `time_unit_ns`: the length of a tick in nanoseconds; every duration is an integer number of ticks. Required
+          when the architecture or its calibration gives a duration.
         - `single`: the native single-qubit gates, each available on every active qubit.
         - `pair`: the native two-qubit gates, with the directed qubit pairs they act on. The couplers follow from
           these.
-        - `measure_ns`, `reset_ns`: nominal durations of a measurement and of a reset.
+        - `measure_duration`, `reset_duration`: nominal durations of a measurement and of a reset, in ticks.
 
         Example:
         ```mlir
-        #sc.architecture<num_qubits = 3, inactive = [2],
-          single = [#sc.single<sx, duration_ns = 40.0>],
-          pair = [#sc.pair<cz, duration_ns = 60.0, pairs = [[0, 1], [1, 0], [1, 2], [2, 1]]>],
-          measure_ns = 1500.0>
+        #sc.architecture<num_qubits = 3, inactive = [2], time_unit_ns = 1.0,
+          single = [#sc.single<sx, duration = 40>],
+          pair = [#sc.pair<cz, duration = 60, pairs = [[0, 1], [1, 0], [1, 2], [2, 1]]>],
+          measure_duration = 1500>
         ```
     }];
 
   let parameters = (ins
     "int64_t":$num_qubits,
     SC_ArrayParameter<"int64_t", "inactive qubits">:$inactive,
+    SC_NumberParameter<"length of a tick in ns">:$time_unit_ns,
     SC_ArrayParameter<"::qcc::sc::SingleAttr", "native single-qubit gates">:$single,
     SC_ArrayParameter<"::qcc::sc::PairAttr", "native two-qubit gates">:$pair,
-    SC_NumberParameter<"nominal duration of a measurement in ns">:$measure_ns,
-    SC_NumberParameter<"nominal duration of a reset in ns">:$reset_ns
+    SC_DurationParameter<"nominal duration of a measurement in ticks">:$measure_duration,
+    SC_DurationParameter<"nominal duration of a reset in ticks">:$reset_duration
   );
 
   let assemblyFormat = "`<` struct(params) `>`";
@@ -155,7 +165,7 @@ def SC_QubitCalAttr : SC_Attr<"QubitCal", "qubit_cal"> {
         - `t2_star_ns`: dephasing time measured without echo (Ramsey).
         - `t2_echo_ns`: dephasing time with one refocusing pulse (Hahn echo).
         - `readout_fidelity`: probability that a measurement reports the right result, averaged over |0> and |1>.
-        - `metrics`: anything else a vendor publishes, by name.
+        - `metrics`: any other figure a vendor publishes (a readout error, leakage, ...), by name.
 
         Example:
         ```mlir
@@ -185,8 +195,8 @@ def SC_SingleCalAttr : SC_Attr<"SingleCal", "single_cal"> {
         What a calibration run measured for a single-qubit gate on one qubit; every figure may be missing:
 
         - `fidelity`: the average gate fidelity; 1 - fidelity is its error.
-        - `duration_ns`: the duration, where it differs from the nominal one.
-        - `metrics`: anything else a vendor publishes, by name.
+        - `duration`: the duration in ticks, where it differs from the nominal one.
+        - `metrics`: any other figure a vendor publishes (a readout error, leakage, ...), by name.
 
         Example:
         ```mlir
@@ -198,11 +208,11 @@ def SC_SingleCalAttr : SC_Attr<"SingleCal", "single_cal"> {
     "::qcc::SingleGateKind":$kind,
     "int64_t":$qubit,
     SC_NumberParameter<"average gate fidelity">:$fidelity,
-    SC_NumberParameter<"calibrated duration in ns">:$duration_ns,
+    SC_DurationParameter<"calibrated duration in ticks">:$duration,
     SC_MetricsParameter:$metrics
   );
 
-  let assemblyFormat = "`<` $kind `,` $qubit (`,` struct($fidelity, $duration_ns, $metrics)^)? `>`";
+  let assemblyFormat = "`<` $kind `,` $qubit (`,` struct($fidelity, $duration, $metrics)^)? `>`";
   let genVerifyDecl = 1;
 }
 
@@ -213,12 +223,12 @@ def SC_PairCalAttr : SC_Attr<"PairCal", "pair_cal"> {
         vendor figure for an unordered pair is written to both directions.
 
         - `fidelity`: the average gate fidelity; 1 - fidelity is its error.
-        - `duration_ns`: the duration, where it differs from the nominal one.
-        - `metrics`: anything else a vendor publishes, by name.
+        - `duration`: the duration in ticks, where it differs from the nominal one.
+        - `metrics`: any other figure a vendor publishes (a readout error, leakage, ...), by name.
 
         Example:
         ```mlir
-        #sc.pair_cal<cz, [0, 1], fidelity = 0.9912, duration_ns = 56.0, metrics = {leakage = 0.0021}>
+        #sc.pair_cal<cz, [0, 1], fidelity = 0.9912, duration = 56, metrics = {leakage = 0.0021}>
         ```
     }];
 
@@ -226,11 +236,11 @@ def SC_PairCalAttr : SC_Attr<"PairCal", "pair_cal"> {
     "::qcc::PairGateKind":$kind,
     SC_QubitPairParameter<"the directed pair">:$pair,
     SC_NumberParameter<"average gate fidelity">:$fidelity,
-    SC_NumberParameter<"calibrated duration in ns">:$duration_ns,
+    SC_DurationParameter<"calibrated duration in ticks">:$duration,
     SC_MetricsParameter:$metrics
   );
 
-  let assemblyFormat = "`<` $kind `,` $pair (`,` struct($fidelity, $duration_ns, $metrics)^)? `>`";
+  let assemblyFormat = "`<` $kind `,` $pair (`,` struct($fidelity, $duration, $metrics)^)? `>`";
   let genVerifyDecl = 1;
 }
 
@@ -240,7 +250,8 @@ def SC_CalibrationAttr : SC_Attr<"Calibration", "calibration"> {
         The part of a superconducting device that changes with every calibration run. Entries are per qubit, per
         single-qubit gate and qubit, and per two-qubit gate and directed pair; any entry may be missing.
 
-        - `id`: the calibration's identifier, which a compiled program keeps.
+        - `id`: the calibration's identifier, which a compiled program keeps. Its form is up to the vendor (a UUID, a
+          timestamp, a run number, ...).
         - `timestamp`: when the calibration was taken, as an ISO 8601 string.
         - `qubits`, `single`, `pair`: the entries.
 
@@ -278,8 +289,8 @@ def SC_DeviceAttr : SC_Attr<"Device", "device", [QCC_DeviceAttrInterface]> {
         - `architecture`: what the chip is (`#sc.architecture`).
         - `calibration`: how well it performs today (`#sc.calibration`), optional.
 
-        The verifier checks that the calibration fits the architecture: its qubits exist, and its gates and pairs are
-        native.
+        The verifier checks that the calibration fits the architecture: its qubits exist, its gates and pairs are
+        native, and the architecture gives a time unit if the calibration gives durations.
 
         Passes read it through the `SCDevice` C++ class rather than through the attribute directly.
 

@@ -49,7 +49,7 @@ using namespace qcc::sc;
 struct SCDevice::Architecture {
   /// A native two-qubit gate.
   struct PairGate {
-    std::optional<double> durationNs;
+    std::optional<Ticks> duration;
     llvm::DenseSet<QubitPair> listed; // as the architecture lists them, inactive qubits included
     SmallVector<QubitPair> usable;    // the listed pairs that touch no inactive qubit
   };
@@ -62,12 +62,13 @@ struct SCDevice::Architecture {
   SmallVector<int64_t> usableQubits;
 
   SmallVector<SingleGateKind> singleGates;
-  llvm::DenseMap<SingleGateKind, std::optional<double>> singleDurationsNs;
+  llvm::DenseMap<SingleGateKind, std::optional<Ticks>> singleDurations;
   SmallVector<PairGateKind> pairGates;
   SmallVector<PairGate> pairGateData; // parallel to `pairGates`
 
-  std::optional<double> measureNs;
-  std::optional<double> resetNs;
+  std::optional<double> timeUnitNs;
+  std::optional<Ticks> measureDuration;
+  std::optional<Ticks> resetDuration;
 
   SmallVector<SmallVector<int64_t>> neighbors; // per qubit, ascending
   SmallVector<QubitPair> couplers;             // [a, b] with a < b, ascending
@@ -89,8 +90,9 @@ private:
 };
 
 SCDevice::Architecture::Architecture(ArchitectureAttr attr)
-    : numQubits(attr.getNumQubits()), usable(attr.getNumQubits(), true), measureNs(attr.getMeasureNs()),
-      resetNs(attr.getResetNs()), neighbors(attr.getNumQubits()) {
+    : numQubits(attr.getNumQubits()), usable(attr.getNumQubits(), true), timeUnitNs(attr.getTimeUnitNs()),
+      measureDuration(attr.getMeasureDuration()), resetDuration(attr.getResetDuration()),
+      neighbors(attr.getNumQubits()) {
   for (const int64_t qubit : attr.getInactive()) {
     usable.reset(qubit);
   }
@@ -100,14 +102,14 @@ SCDevice::Architecture::Architecture(ArchitectureAttr attr)
 
   for (const SingleAttr gate : attr.getSingle()) {
     singleGates.push_back(gate.getKind());
-    singleDurationsNs[gate.getKind()] = gate.getDurationNs();
+    singleDurations[gate.getKind()] = gate.getDuration();
   }
 
   llvm::DenseSet<QubitPair> coupled;
   for (const PairAttr gate : attr.getPair()) {
     pairGates.push_back(gate.getKind());
     PairGate& data = pairGateData.emplace_back();
-    data.durationNs = gate.getDurationNs();
+    data.duration = gate.getDuration();
     for (const QubitPair pair : gate.getPairs()) {
       data.listed.insert(pair);
       if (!usable.test(pair.first) || !usable.test(pair.second)) {
@@ -214,19 +216,6 @@ FailureOr<SCDevice> SCDevice::fromParentModule(Operation* op, StringRef passName
   return lookUpDevice(module, [&] { return op->emitOpError() << "needs a device for " << passName << ": "; });
 }
 
-FailureOr<SCDevice> SCDevice::fromFile(StringRef path, MLIRContext& ctx) {
-  const FailureOr<Attribute> attr = parseDeviceFile(path, ctx);
-  if (failed(attr)) {
-    return failure();
-  }
-  auto scAttr = dyn_cast<DeviceAttr>(*attr);
-  if (!scAttr) {
-    return emitError(UnknownLoc::get(&ctx))
-           << "expected device file '" << path << "' to describe an #sc.device, got " << *attr;
-  }
-  return fromAttr(scAttr);
-}
-
 FailureOr<SCDevice> SCDevice::withCalibration(CalibrationAttr calibrationAttr,
                                               function_ref<InFlightDiagnostic()> emitError) const {
   if (failed(verifyCalibration(emitError, attr.getArchitecture(), calibrationAttr))) {
@@ -298,25 +287,27 @@ ArrayRef<QubitPair> SCDevice::locations(PairGateKind kind) const {
 // Durations
 //===----------------------------------------------------------------------===//
 
-std::optional<double> SCDevice::durationNs(SingleGateKind kind, int64_t qubit) const {
+std::optional<double> SCDevice::timeUnitNs() const { return architecture->timeUnitNs; }
+
+std::optional<Ticks> SCDevice::duration(SingleGateKind kind, int64_t qubit) const {
   assert(isAvailable(kind, qubit) && "gate not available on this qubit");
-  if (SingleCalAttr entry = singleCal(kind, qubit); entry && entry.getDurationNs()) {
-    return entry.getDurationNs();
+  if (SingleCalAttr entry = singleCal(kind, qubit); entry && entry.getDuration()) {
+    return entry.getDuration();
   }
-  return architecture->singleDurationsNs.lookup(kind);
+  return architecture->singleDurations.lookup(kind);
 }
 
-std::optional<double> SCDevice::durationNs(PairGateKind kind, int64_t a, int64_t b) const {
+std::optional<Ticks> SCDevice::duration(PairGateKind kind, int64_t a, int64_t b) const {
   assert(isAvailable(kind, a, b) && "gate not available on this pair");
-  if (PairCalAttr entry = pairCal(kind, a, b); entry && entry.getDurationNs()) {
-    return entry.getDurationNs();
+  if (PairCalAttr entry = pairCal(kind, a, b); entry && entry.getDuration()) {
+    return entry.getDuration();
   }
-  return architecture->find(kind)->durationNs;
+  return architecture->find(kind)->duration;
 }
 
-std::optional<double> SCDevice::measureNs() const { return architecture->measureNs; }
+std::optional<Ticks> SCDevice::measureDuration() const { return architecture->measureDuration; }
 
-std::optional<double> SCDevice::resetNs() const { return architecture->resetNs; }
+std::optional<Ticks> SCDevice::resetDuration() const { return architecture->resetDuration; }
 
 //===----------------------------------------------------------------------===//
 // Calibration
@@ -335,7 +326,7 @@ PairCalAttr SCDevice::pairCal(PairGateKind kind, int64_t a, int64_t b) const {
   return calibration ? calibration->pair.lookup({kind, a, b}) : PairCalAttr();
 }
 
-/// The free figure `name` among `metrics`, which may be null.
+/// The metric `name` among `metrics`, which may be null.
 static std::optional<double> lookUpMetric(DictionaryAttr metrics, StringRef name) {
   if (!metrics) {
     return std::nullopt;
