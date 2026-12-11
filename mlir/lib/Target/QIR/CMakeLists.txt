@@ -9,6 +9,5 @@ add_mlir_library(
   MLIRArithDialect
   # Passes
   MLIRArithTransforms
-  QCCQCToQRef
   QCCQccTransforms
   QCCToQIR)

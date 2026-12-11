@@ -21,9 +21,9 @@
 // RUN: not qcc --quantum-device=magic --compile-to=mlir %s 2>&1 | FileCheck %s --check-prefix=CHECK-ERR-NO-DEVICE
 
 func.func @main() attributes { qcc.entry_point } {
-    %q = qc.static 0 : !qc.qubit
-    qc.x %q : !qc.qubit
-    %m = qc.measure %q : !qc.qubit -> i1
+    %q = qcc.static_ref [0] : !qcc.qubit_ref
+    qref.single x %q : !qcc.qubit_ref
+    %m = qref.measure z %q : !qcc.qubit_ref -> i1
     qcc.record_int %m : i1
     return
 }
@@ -34,7 +34,7 @@ func.func @main() attributes { qcc.entry_point } {
 // CHECK-MAGIC: magic.mzd
 
 // CHECK-NONE: func.func @main()
-// CHECK-NONE: qc.x
+// CHECK-NONE: qref.single x
 // CHECK-NONE: qcc.record_int
 
 // CHECK-LIST: none

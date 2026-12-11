@@ -93,13 +93,11 @@ func.func @fork() {
 // -----
 
 // Double use through a consumer *outside* the dialect.
-func.func private @sink(%c: !magic.ion_chain<0, [0:1]>)
-
-func.func @fork_through_call() {
+func.func @fork_outside_dialect() {
   // expected-error @+1 {{'magic.init' op chain result #0 has 2 uses, but chain values are affine}}
   %c0 = magic.init : !magic.ion_chain<0, [0:1]>
-  func.call @sink(%c0) : (!magic.ion_chain<0, [0:1]>) -> ()
-  func.call @sink(%c0) : (!magic.ion_chain<0, [0:1]>) -> ()
+  test.sink %c0 : !magic.ion_chain<0, [0:1]>
+  test.sink %c0 : !magic.ion_chain<0, [0:1]>
   return
 }
 
@@ -205,7 +203,7 @@ func.func @angle_count() {
 
 func.func @active_zz_size() {
   %c0 = magic.init : !magic.ion_chain<0, [0:1, 1:1, 2:1]>
-  %c1 = magic.recode %c0 : !magic.ion_chain<0, [0:1, 1:1, 2:1]> -> !magic.ion_chain<0, [0:1, 1:0, 2:1]>
+  %c1 = magic.transcode %c0 : !magic.ion_chain<0, [0:1, 1:1, 2:1]> -> !magic.ion_chain<0, [0:1, 1:0, 2:1]>
   // expected-error @+1 {{'magic.active_zz' op expected angles of type tensor<2x2xf64> for 2 active ions, got 'tensor<3x3xf64>'}}
   %c2 = magic.active_zz %c1 {angles = dense<0.0> : tensor<3x3xf64>} : !magic.ion_chain<0, [0:1, 1:0, 2:1]>
   return
@@ -240,28 +238,28 @@ func.func @negative_delay() {
 
 // -----
 
-func.func @recode_changes_ions() {
+func.func @transcode_changes_ions() {
   %c0 = magic.init : !magic.ion_chain<0, [0:1, 1:1]>
-  // expected-error @+1 {{'magic.recode' op operand and result must hold the same ions in the same order}}
-  %c1 = magic.recode %c0 : !magic.ion_chain<0, [0:1, 1:1]> -> !magic.ion_chain<0, [1:1, 0:0]>
+  // expected-error @+1 {{'magic.transcode' op operand and result must hold the same ions in the same order}}
+  %c1 = magic.transcode %c0 : !magic.ion_chain<0, [0:1, 1:1]> -> !magic.ion_chain<0, [1:1, 0:0]>
   return
 }
 
 // -----
 
-func.func @recode_changes_nothing() {
+func.func @transcode_changes_nothing() {
   %c0 = magic.init : !magic.ion_chain<0, [0:1, 1:1]>
-  // expected-error @+1 {{'magic.recode' op expected at least one activation to change}}
-  %c1 = magic.recode %c0 : !magic.ion_chain<0, [0:1, 1:1]> -> !magic.ion_chain<0, [0:1, 1:1]>
+  // expected-error @+1 {{'magic.transcode' op expected at least one activation to change}}
+  %c1 = magic.transcode %c0 : !magic.ion_chain<0, [0:1, 1:1]> -> !magic.ion_chain<0, [0:1, 1:1]>
   return
 }
 
 // -----
 
-func.func @recode_changes_trap() {
+func.func @transcode_changes_trap() {
   %c0 = magic.init : !magic.ion_chain<0, [0:1]>
-  // expected-error @+1 {{'magic.recode' op operand and result must belong to the same trap}}
-  %c1 = magic.recode %c0 : !magic.ion_chain<0, [0:1]> -> !magic.ion_chain<1, [0:0]>
+  // expected-error @+1 {{'magic.transcode' op operand and result must belong to the same trap}}
+  %c1 = magic.transcode %c0 : !magic.ion_chain<0, [0:1]> -> !magic.ion_chain<1, [0:0]>
   return
 }
 

@@ -1,3 +1,4 @@
+add_subdirectory(HLEP)
 add_subdirectory(Jasp)
 add_subdirectory(Magic)
 add_subdirectory(OQ3)

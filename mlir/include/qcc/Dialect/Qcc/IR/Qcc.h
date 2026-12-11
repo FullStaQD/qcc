@@ -66,6 +66,9 @@ bool isQubitVector(mlir::Type type);
 /// Whether `type` is `!qcc.qubit_ref` or a tensor of them (an array of qubits).
 bool isQubitRefOrArray(mlir::Type type);
 
+/// Whether `type` is a tensor of `!qcc.qubit_ref` (an array of qubits).
+bool isQubitArray(mlir::Type type);
+
 /// Whether `type` is the type of classical values: a type with the `ClassicalTypeInterface`, a builtin integer,
 /// floating-point, `index`, or `complex` type, or a tensor or vector of classical elements.
 bool isClassicalType(mlir::Type type);
@@ -87,7 +90,7 @@ bool isClassicalType(mlir::Type type);
 
 namespace qcc {
 
-/// Side-effect resource for qubits that operations access by reference. An operation that acts on a qubit through a
+/// Side-effect resource for the quantum state of the program's qubits. An operation that acts on a qubit through a
 /// reference reads and writes this resource, `qcc.alloc` allocates in it, and `qcc.dealloc` frees in it.
 ///
 /// Like every resource, it is part of the default resource: effects on qubits may conflict with effects on the default

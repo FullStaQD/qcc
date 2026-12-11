@@ -7,10 +7,10 @@
 //
 // ===----------------------------------------------------------------------===//
 
+#include "qcc/Config/Config.h"
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
-#include "qcc/Conversion/JaspToQC/JaspToQC.h"
+#include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
 #include "qcc/Conversion/OQ3ToQRef/OQ3ToQRef.h"
-#include "qcc/Conversion/QCToQRef/QCToQRef.h"
 #include "qcc/Conversion/QCircToMagic/QCircToMagic.h"
 #include "qcc/Conversion/QCircToQRef/QCircToQRef.h"
 #include "qcc/Conversion/QCircToQVec/QCircToQVec.h"
@@ -21,6 +21,7 @@
 #include "qcc/Dialect/Magic/Transforms/Passes.h"
 #include "qcc/Dialect/OQ3/Transforms/Passes.h"
 #include "qcc/Dialect/QCirc/Transforms/Passes.h"
+#include "qcc/Dialect/QRef/Transforms/Passes.h"
 #include "qcc/Dialect/QVec/Transforms/Passes.h"
 #include "qcc/Dialect/Qcc/Transforms/Passes.h"
 #include "qcc/RegisterAllDialects.h"
@@ -31,24 +32,29 @@
 #include "mlir/Dialect/Affine/Transforms/Passes.h"
 #include "mlir/Dialect/Bufferization/Transforms/Passes.h"
 #include "mlir/Dialect/Linalg/Passes.h"
-#include "mlir/Dialect/MemRef/Transforms/Passes.h"
+#include "mlir/Dialect/SCF/Transforms/Passes.h"
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "mlir/Transforms/Passes.h"
 
+#if QCC_INCLUDE_TESTS
 namespace qcc::test {
 void registerTestDialect(mlir::DialectRegistry& registry);
 } // namespace qcc::test
+#endif
 
 int main(int argc, char** argv) {
   mlir::DialectRegistry registry;
   qcc::registerAllDialects(registry);
+#if QCC_INCLUDE_TESTS
   qcc::test::registerTestDialect(registry);
+#endif
 
   // Builtin passes:
   mlir::registerCanonicalizerPass();
   mlir::registerCSEPass();
+  mlir::registerLoopInvariantCodeMotionPass();
   mlir::registerArithToLLVMConversionPass();
   mlir::registerConvertControlFlowToLLVMPass();
   mlir::registerConvertVectorToLLVMPass();
@@ -61,23 +67,21 @@ int main(int argc, char** argv) {
   mlir::bufferization::registerPromoteBuffersToStackPass();
   mlir::registerInlinerPass();
   mlir::affine::registerAffineLoopUnroll();
+  mlir::registerSCFParallelForToNestedFors();
 
   // Our passes
   qcc::registerAddEntrypointToMain();
   qcc::registerTmpRaiseSCFToAffinePass();
   qcc::registerWhileToFor();
-  qcc::registerJaspToQC();
+  qcc::registerConvertJaspToQRef();
   qcc::registerConvertQRefToQIR();
   qcc::registerPrepToQIR();
   qcc::registerFinalizeToQIR();
   qcc::registerConvertReturnToOutputRecording();
   qcc::registerQccUnpackRecordInt();
-  qcc::registerJaspCheckStaticQubitAllocation();
-  qcc::registerConvertMemrefToStaticQubits();
   mlir::registerConvertFuncToLLVMPass();
   qcc::registerConvertQIRToHiSEPQIntrinsics();
   qcc::registerEmitHiSEPQStart();
-  qcc::registerConvertQCToQRef();
   qcc::registerConvertQRefToQCirc();
   qcc::registerConvertQCircToQRef();
   qcc::registerConvertOQ3ToQRef();
@@ -87,9 +91,11 @@ int main(int argc, char** argv) {
   qcc::registerConvertQVecToHiSEPQIntrinsics();
   qcc::registerQVecMerge();
   qcc::registerQCircPasses();
+  qcc::registerQRefPasses();
   qcc::magic::registerMagicPasses();
   qcc::oq3::registerOQ3Passes();
   qcc::registerQccAttachDevice();
+  qcc::registerQccOneShotBufferize();
 
   return mlir::asMainReturnCode(mlir::MlirOptMain(argc, argv, "qcc optimizer", registry));
 }

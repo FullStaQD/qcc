@@ -41,7 +41,7 @@ IDEs and the cli should provide you with a way to choose which config you want t
 
 ### Option 2: Manual Setup
 
-If you prefer to build outside the container, you need LLVM/MLIR version >= [VERSION_USED_BY_DEVCONTAINER_IMAGE](.devcontainer/Dockerfile) installed. If you have no previous installation, check the guide [here](https://mqt.readthedocs.io/projects/core/en/latest/installation.html#setting-up-mlir).
+If you prefer to build outside the container, you need LLVM/MLIR version >= [VERSION_USED_BY_DEVCONTAINER_IMAGE](.devcontainer/Dockerfile) installed.
 
 We also recommend to [install](https://docs.astral.sh/uv/getting-started/installation/) `uv`.
 
@@ -145,6 +145,9 @@ build/dev/mlir/unittests/Dialect/Utils/QCCDialectUtilsTests --gtest_filter="Rota
 The unit tests need LLVM's gtest library (`llvm_gtest`).
 LLVM build trees provide it, LLVM installs only if LLVM was configured with `-DLLVM_INSTALL_GTEST=ON`.
 Otherwise the unit tests are skipped with a CMake warning (see the `QCC_INCLUDE_UNITTESTS` option).
+
+Configuring with `-DQCC_INCLUDE_TESTS=OFF` leaves out all tests, the unit tests included. Tools like `qcc-opt` then also
+leave out the `test` dialect (`mlir/test/lib/`).
 
 ---
 

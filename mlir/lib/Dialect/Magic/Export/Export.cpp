@@ -137,7 +137,7 @@ private:
         .Case([&](RZOp rz) { return exportRZ(rz); })
         .Case([&](SymZXZOp sym) { return exportSymZXZ(sym); })
         .Case([&](DelayOp delay) { return exportDelay(delay); })
-        .Case([&](RecodeOp recode) { return exportRecode(recode); })
+        .Case([&](TranscodeOp transcode) { return exportTranscode(transcode); })
         .Case([&](ShuttleOp shuttle) { return exportShuttle(shuttle); })
         .Case([&](qcc::RecordIntOp record) { return exportRecord(record); })
         .Case([&](MZDOp mzd) { return exportMZD(mzd); })
@@ -193,11 +193,12 @@ private:
     return success();
   }
 
-  LogicalResult exportRecode(RecodeOp recode) {
+  /// One statement per ion whose activation changes, front to back: `recode` switches the ion off, `decode` on.
+  LogicalResult exportTranscode(TranscodeOp transcode) {
     for (auto [before, after] :
-         llvm::zip_equal(recode.getChainIn().getType().getSlots(), recode.getChainOut().getType().getSlots())) {
+         llvm::zip_equal(transcode.getChainIn().getType().getSlots(), transcode.getChainOut().getType().getSlots())) {
       if (before.active != after.active) {
-        body << "recode " << toQubit(before.ion) << ";\n";
+        body << (after.active ? "decode " : "recode ") << toQubit(before.ion) << ";\n";
       }
     }
     return success();
@@ -288,7 +289,7 @@ private:
   /// The records without `magic.garbage_result`. They come first.
   int64_t numProgramBits = 0;
 
-  /// A string buffer to write the main part of the program to. We write to with via `body`. We need it because the
+  /// A string buffer to write the main part of the program to. We write to it via `body`. We need it because the
   /// header must be written first but contains info only known later in the walk through the IR. We also need it to
   /// guarantee that nothing is written out on error.
   std::string bodyText;

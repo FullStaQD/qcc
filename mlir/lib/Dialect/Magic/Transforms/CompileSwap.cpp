@@ -46,7 +46,7 @@ static void compileSwap(SwapOp op) {
   SmallVector<int64_t> inactive;
   llvm::copy_if(op.getIons(), std::back_inserter(inactive), [&](int64_t ion) { return !type.isActive(ion); });
   if (!inactive.empty()) {
-    chain = RecodeOp::create(builder, loc, chain, inactive);
+    chain = TranscodeOp::create(builder, loc, chain, inactive);
   }
 
   // h = Rz(pi/2) Rx(pi/2) Rz(pi/2) up to a global phase.
@@ -70,7 +70,7 @@ static void compileSwap(SwapOp op) {
   cx(ionA, ionB);
 
   if (!inactive.empty()) {
-    chain = RecodeOp::create(builder, loc, chain, inactive);
+    chain = TranscodeOp::create(builder, loc, chain, inactive);
   }
 
   op.getChainOut().replaceAllUsesWith(chain);

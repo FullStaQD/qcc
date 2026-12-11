@@ -78,7 +78,7 @@ func.func @swap_in_other_trap() {
 !ai = !magic.ion_chain<0, [0:0, 1:1]>
 !bi = !magic.ion_chain<1, [2:1, 3:0]>
 
-// The coupling needs active ions: ion 3 and the front ion 0, which carries ion 1 over, are recoded around the
+// The coupling needs active ions: ion 3 and the front ion 0, which carries ion 1 over, are transcoded around the
 // shuttles.
 // CHECK:       !chain = !magic.ion_chain<0, [0:1, 1:1]>
 // CHECK:       !chain1 = !magic.ion_chain<1, [2:1, 3:1]>
@@ -87,24 +87,24 @@ func.func @swap_in_other_trap() {
 // CHECK-LABEL: func.func @inactive_ions
 func.func @inactive_ions() {
   %a0, %b0 = magic.init : !a, !b
-  %a1 = magic.recode %a0 : !a -> !ai
-  %b1 = magic.recode %b0 : !b -> !bi
+  %a1 = magic.transcode %a0 : !a -> !ai
+  %b1 = magic.transcode %b0 : !b -> !bi
   %a2, %b2 = magic.inter_trap_zz %a1, %b1 ions [1, 3] {angle = -0.5} : !ai, !bi
   %m0, %m1 = magic.mzd %a2 : !ai -> i1, i1
   %m2, %m3 = magic.mzd %b2 : !bi -> i1, i1
   return
 }
 
-// CHECK:      %[[A1:.*]] = magic.recode %{{.*}} : !chain -> !chain2
-// CHECK-NEXT: %[[B1:.*]] = magic.recode %{{.*}} : !chain1 -> !chain3
+// CHECK:      %[[A1:.*]] = magic.transcode %{{.*}} : !chain -> !chain2
+// CHECK-NEXT: %[[B1:.*]] = magic.transcode %{{.*}} : !chain1 -> !chain3
 // CHECK-NEXT: %[[A2:.*]] = magic.swap %[[A1]] ions [0, 1] : !chain2
-// CHECK-NEXT: %[[A3:.*]] = magic.recode %[[A2]] : !chain2 -> !chain
-// CHECK-NEXT: %[[B3:.*]] = magic.recode %[[B1]] : !chain3 -> !chain1
+// CHECK-NEXT: %[[A3:.*]] = magic.transcode %[[A2]] : !chain2 -> !chain
+// CHECK-NEXT: %[[B3:.*]] = magic.transcode %[[B1]] : !chain3 -> !chain1
 // CHECK-NEXT: %[[A4:.*]], %[[B4:.*]] = magic.shuttle %[[A3]], %[[B3]]
 // CHECK-NEXT: %[[B5:.*]] = magic.active_zz %[[B4]] {angles = dense<{{\[\[}}0.000000e+00, 0.000000e+00, -5.000000e-01], [0.000000e+00, 0.000000e+00, 0.000000e+00], [-5.000000e-01, 0.000000e+00, 0.000000e+00]]> : tensor<3x3xf64>}
 // CHECK-NEXT: %[[B6:.*]], %[[A6:.*]] = magic.shuttle %[[B5]], %[[A4]]
-// CHECK-NEXT: %[[B7:.*]] = magic.recode %[[B6]] : !chain1 -> !chain3
-// CHECK-NEXT: %[[A7:.*]] = magic.recode %[[A6]] : !chain -> !chain2
+// CHECK-NEXT: %[[B7:.*]] = magic.transcode %[[B6]] : !chain1 -> !chain3
+// CHECK-NEXT: %[[A7:.*]] = magic.transcode %[[A6]] : !chain -> !chain2
 // CHECK-NEXT: %[[A8:.*]] = magic.swap %[[A7]] ions [0, 1] : !chain2
 // CHECK-NEXT: magic.mzd %[[A8]] : !chain2
 // CHECK-NEXT: magic.mzd %[[B7]] : !chain3

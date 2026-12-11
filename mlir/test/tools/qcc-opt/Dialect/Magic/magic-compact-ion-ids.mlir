@@ -19,7 +19,7 @@ func.func @gaps() {
   %a1 = magic.rz %a0 ions [5] {angles = [0.5]} : !a
   %a2 = magic.sym_zxz %a1 ions [2, 5] {z = [0.1, 0.2], x = [0.3, 0.4]} : !a
   %a3, %b1 = magic.shuttle %a2, %b0 : !a, !b -> !as, !bs
-  %b2 = magic.recode %b1 : !bs -> !bsi
+  %b2 = magic.transcode %b1 : !bs -> !bsi
   %b3 = magic.delay %b2 {ticks = 10} : !bsi
   %m5 = magic.mzd %a3 : !as -> i1
   %m2, %m7 = magic.mzd %b3 : !bsi -> i1, i1
@@ -33,7 +33,7 @@ func.func @gaps() {
 // CHECK-NEXT: %[[A1:.*]] = magic.rz %[[INIT]]#0 ions [1] {angles = [5.000000e-01]} : ![[A]]
 // CHECK-NEXT: %[[A2:.*]] = magic.sym_zxz %[[A1]] ions [0, 1] {{.*}} : ![[A]]
 // CHECK-NEXT: %[[A3:.*]], %[[B1:.*]] = magic.shuttle %[[A2]], %[[INIT]]#1 : ![[A]], ![[B]] -> ![[AS]], ![[BS]]
-// CHECK-NEXT: %[[B2:.*]] = magic.recode %[[B1]] : ![[BS]] -> ![[BSI]]
+// CHECK-NEXT: %[[B2:.*]] = magic.transcode %[[B1]] : ![[BS]] -> ![[BSI]]
 // CHECK-NEXT: %[[B3:.*]] = magic.delay %[[B2]] {ticks = 10 : i64} : ![[BSI]]
 // CHECK-NEXT: %[[MA:.*]] = magic.mzd %[[A3]] : ![[AS]] -> i1
 // CHECK-NEXT: %[[MB:.*]]:2 = magic.mzd %[[B3]] : ![[BSI]] -> i1, i1

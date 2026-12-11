@@ -1,4 +1,4 @@
-// RUN: qcc-opt %s --magic-finalize-zxz --split-input-file --allow-unregistered-dialect | FileCheck %s
+// RUN: qcc-opt %s --magic-finalize-zxz --split-input-file | FileCheck %s
 
 !c = !magic.ion_chain<0, [0:1, 1:1]>
 
@@ -20,16 +20,16 @@ func.func @rz_dropped_before_mzd() {
 !c = !magic.ion_chain<0, [0:1, 1:1]>
 !ci = !magic.ion_chain<0, [0:1, 1:0]>
 
-// The residual rz(0.1 + 0.3) of the first zxz and the explicit rz(0.5) commute through the delay and the recodes and
+// The residual rz(0.1 + 0.3) of the first zxz and the explicit rz(0.5) commute through the delay and the transcodes and
 // are absorbed into z1 of the next zxz on ion 0.
 // CHECK-LABEL: func.func @rz_absorbed
 func.func @rz_absorbed() {
   %c0 = magic.init : !c
   %c1 = magic.zxz %c0 ions [0] {z1 = [0.1], x = [0.2], z2 = [0.3]} : !c
   %c2 = magic.delay %c1 {ticks = 10} : !c
-  %c3 = magic.recode %c2 : !c -> !ci
+  %c3 = magic.transcode %c2 : !c -> !ci
   %c4 = magic.rz %c3 ions [0] {angles = [0.5]} : !ci
-  %c5 = magic.recode %c4 : !ci -> !c
+  %c5 = magic.transcode %c4 : !ci -> !c
   %c6 = magic.zxz %c5 ions [0, 1] {z1 = [0.4, 0.0], x = [0.5, 1.0], z2 = [0.6, 0.0]} : !c
   %m0, %m1 = magic.mzd %c6 : !c -> i1, i1
   return
@@ -37,8 +37,8 @@ func.func @rz_absorbed() {
 
 // CHECK:      %[[C1:.*]] = magic.sym_zxz %{{.*}} ions [0] {x = [2.000000e-01], z = [1.000000e-01]}
 // CHECK-NEXT: %[[C2:.*]] = magic.delay %[[C1]]
-// CHECK-NEXT: %[[C3:.*]] = magic.recode %[[C2]]
-// CHECK-NEXT: %[[C5:.*]] = magic.recode %[[C3]]
+// CHECK-NEXT: %[[C3:.*]] = magic.transcode %[[C2]]
+// CHECK-NEXT: %[[C5:.*]] = magic.transcode %[[C3]]
 // CHECK-NEXT: %[[C6:.*]] = magic.sym_zxz %[[C5]] ions [0, 1] {x = [5.000000e-01, 1.000000e+00], z = [1.300000e+00, 0.000000e+00]}
 // CHECK-NEXT: magic.mzd %[[C6]]
 
@@ -75,10 +75,10 @@ func.func @rz_through_shuttle() {
 func.func @flushed() {
   %c0 = magic.init : !c
   %c1 = magic.zxz %c0 ions [0, 1] {z1 = [0.25, 0.5], x = [1.0, 1.0], z2 = [0.25, 0.25]} : !c
-  "foreign.use"(%c1) : (!c) -> ()
+  test.sink %c1 : !c
   return
 }
 
 // CHECK:      %[[C1:.*]] = magic.sym_zxz %{{.*}} ions [0, 1] {x = [1.000000e+00, 1.000000e+00], z = [2.500000e-01, 5.000000e-01]}
 // CHECK-NEXT: %[[C2:.*]] = magic.rz %[[C1]] ions [0, 1] {angles = [5.000000e-01, 7.500000e-01]}
-// CHECK-NEXT: "foreign.use"(%[[C2]])
+// CHECK-NEXT: test.sink %[[C2]]

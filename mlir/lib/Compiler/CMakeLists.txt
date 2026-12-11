@@ -21,9 +21,10 @@ add_mlir_library(
   MLIRTensorTransforms
   MLIRBufferizationTransforms
   QCCAffineRaise
-  QCCJaspToQC
+  QCCJaspToQRef
   QCCOQ3ToQRef
   QCCQccTransforms
+  QCCQRefTransforms
   QCCQuantumDevice
   # Extensions/Interfaces
   MLIRTransformUtils)

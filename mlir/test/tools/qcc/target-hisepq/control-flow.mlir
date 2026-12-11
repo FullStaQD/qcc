@@ -2,15 +2,15 @@
 
 // Exercising control flow constructs
 func.func @main() attributes { qcc.entry_point } {
-    %1 = qc.static 1 : !qc.qubit
-    qc.h %1 : !qc.qubit
+    %1 = qcc.static_ref [1] : !qcc.qubit_ref
+    qref.single h %1 : !qcc.qubit_ref
 
-    %m1 = qc.measure %1 : !qc.qubit -> i1
+    %m1 = qref.measure z %1 : !qcc.qubit_ref -> i1
     scf.if %m1 {
-        qc.x %1 : !qc.qubit
+        qref.single x %1 : !qcc.qubit_ref
     }
 
-    %m2 = qc.measure %1 : !qc.qubit -> i1
+    %m2 = qref.measure z %1 : !qcc.qubit_ref -> i1
     qcc.record_int %m2 : i1
     return
 }

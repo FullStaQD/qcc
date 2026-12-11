@@ -23,11 +23,11 @@ add_mlir_library(
   MLIRLLVMDialect
   MLIRMathDialect
   MLIRMemRefDialect
-  MLIRQCDialect
   MLIRSCFDialect
   MLIRTensorDialect
   MLIRUBDialect
   MLIRVectorDialect
+  QCCHLEPDialect
   QCCJaspDialect
   QCCMagicDialect
   QCCOQ3Dialect

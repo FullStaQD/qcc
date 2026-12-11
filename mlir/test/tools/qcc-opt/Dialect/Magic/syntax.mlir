@@ -28,9 +28,9 @@ module attributes {qcc.device = #magic.device<name = "two-trap", time_unit_ns = 
     %a1 = magic.sym_zxz %a0 ions [0] {z = [1.5708], x = [1.5708]} : !t0
     %a2 = magic.delay %a1 {ticks = 2491} : !t0
     %a3 = magic.rz %a2 ions [0, 1] {angles = [-1.5708, -1.5708]} : !t0
-    %b1 = magic.recode %b0 : !t1 -> !t1i
+    %b1 = magic.transcode %b0 : !t1 -> !t1i
     %b2 = magic.delay %b1 {ticks = 2491} : !t1i
-    %b3 = magic.recode %b2 : !t1i -> !t1
+    %b3 = magic.transcode %b2 : !t1i -> !t1
 
     // sync point for the two traps
     %a4, %b4 = magic.shuttle %a3, %b3 : !t0, !t1 -> !t0s, !t1s
@@ -60,12 +60,12 @@ func.func @native_ops() {
   // CHECK: %[[A3:.*]] = magic.rz %[[A2]] ions [0, 1] {angles = [-1.570800e+00, -1.570800e+00]} : !chain{{[0-9]*}}
   %a3 = magic.rz %a2 ions [0, 1] {angles = [-1.5708, -1.5708]} : !t0
 
-  // CHECK: %[[B1:.*]] = magic.recode %[[INIT]]#1 : !chain{{[0-9]*}} -> !chain{{[0-9]*}}
-  %b1 = magic.recode %b0 : !t1 -> !t1i
+  // CHECK: %[[B1:.*]] = magic.transcode %[[INIT]]#1 : !chain{{[0-9]*}} -> !chain{{[0-9]*}}
+  %b1 = magic.transcode %b0 : !t1 -> !t1i
   // CHECK: %[[B2:.*]] = magic.delay %[[B1]] {ticks = 2491 : i64}
   %b2 = magic.delay %b1 {ticks = 2491} : !t1i
-  // CHECK: %[[B3:.*]] = magic.recode %[[B2]]
-  %b3 = magic.recode %b2 : !t1i -> !t1
+  // CHECK: %[[B3:.*]] = magic.transcode %[[B2]]
+  %b3 = magic.transcode %b2 : !t1i -> !t1
 
   // CHECK: %[[FROM:.*]], %[[TO:.*]] = magic.shuttle %[[A3]], %[[B3]] : !chain{{[0-9]*}}, !chain{{[0-9]*}} -> !chain{{[0-9]*}}, !chain{{[0-9]*}}
   %a4, %b4 = magic.shuttle %a3, %b3 : !t0, !t1 -> !t0s, !t1s
@@ -106,8 +106,8 @@ func.func @ids_not_positions() {
   %c0 = magic.init : !magic.ion_chain<0, [3:1, 5:1, 7:1]>
   %c1 = magic.rz %c0 ions [7] {angles = [1.0]} : !magic.ion_chain<0, [3:1, 5:1, 7:1]>
   // Only two ions are active, so the ZZ matrix is 2x2.
-  // CHECK: magic.recode
-  %c2 = magic.recode %c1 : !magic.ion_chain<0, [3:1, 5:1, 7:1]> -> !magic.ion_chain<0, [3:1, 5:1, 7:0]>
+  // CHECK: magic.transcode
+  %c2 = magic.transcode %c1 : !magic.ion_chain<0, [3:1, 5:1, 7:1]> -> !magic.ion_chain<0, [3:1, 5:1, 7:0]>
   // CHECK: magic.active_zz %{{.*}} {angles = dense<{{\[\[}}0.000000e+00, 5.000000e-01], [5.000000e-01, 0.000000e+00]]> : tensor<2x2xf64>}
   %c3 = magic.active_zz %c2 {angles = dense<[[0.0, 0.5], [0.5, 0.0]]> : tensor<2x2xf64>} : !magic.ion_chain<0, [3:1, 5:1, 7:0]>
   // Shuttling an ion into an empty trap.

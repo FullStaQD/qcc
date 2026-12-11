@@ -34,15 +34,15 @@ func.func @swap() {
 // CHECK-LABEL: func.func @swap_inactive
 func.func @swap_inactive() {
   %c0 = magic.init : !c
-  %c1 = magic.recode %c0 : !c -> !ci
+  %c1 = magic.transcode %c0 : !c -> !ci
   %c2 = magic.swap %c1 ions [1, 2] : !ci
   %m0, %m1, %m2 = magic.mzd %c2 : !ci -> i1, i1, i1
   return
 }
 
-// CHECK:      %[[C1:.*]] = magic.recode %{{.*}} : !chain -> !chain1
-// CHECK-NEXT: %[[C2:.*]] = magic.recode %[[C1]] : !chain1 -> !chain
+// CHECK:      %[[C1:.*]] = magic.transcode %{{.*}} : !chain -> !chain1
+// CHECK-NEXT: %[[C2:.*]] = magic.transcode %[[C1]] : !chain1 -> !chain
 // CHECK-NEXT: magic.zxz %[[C2]] ions [2] {{.*}} : !chain
-// CHECK-NOT:  magic.recode
-// CHECK:      %[[C3:.*]] = magic.recode %{{.*}} : !chain -> !chain1
+// CHECK-NOT:  magic.transcode
+// CHECK:      %[[C3:.*]] = magic.transcode %{{.*}} : !chain -> !chain1
 // CHECK-NEXT: magic.mzd %[[C3]] : !chain1

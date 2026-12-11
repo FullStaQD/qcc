@@ -1,7 +1,6 @@
-add_subdirectory(JaspToQC)
+add_subdirectory(JaspToQRef)
 add_subdirectory(AffineRaise)
 add_subdirectory(ToQIR)
-add_subdirectory(QCToQRef)
 add_subdirectory(QCircToQRef)
 add_subdirectory(QCircToQVec)
 add_subdirectory(QRefToQCirc)

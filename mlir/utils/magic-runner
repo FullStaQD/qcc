@@ -130,7 +130,14 @@ class Machine:
                 self._rotate_z(-0.5e-6 * microseconds * coupling[i][j], a, b)
 
     def recode(self, ion):
-        self.active[ion] = not self.active[ion]
+        if not self.active[ion]:
+            raise RunnerError("the ion is already inactive")
+        self.active[ion] = False
+
+    def decode(self, ion):
+        if self.active[ion]:
+            raise RunnerError("the ion is already active")
+        self.active[ion] = True
 
     def shuttle(self, source, destination, ion):
         if source == destination or max(source, destination) >= len(self.chains):
@@ -164,6 +171,7 @@ _STATEMENTS = [
     (rf"rz\({_NUMBER}\) {_ION}", Machine.rz),
     (rf"rx\({_NUMBER}\) {_ION}", Machine.rx),
     (rf"recode {_ION}", Machine.recode),
+    (rf"decode {_ION}", Machine.decode),
     (rf"delay\[{_NUMBER}us\] {_ION}(?:,{_ION})*", Machine.delay),
     (rf"shuttle\(\d+,\d+\) {_ION}", Machine.shuttle),
     (rf"c\[\d+\] = measure {_ION}", Machine.measure),
