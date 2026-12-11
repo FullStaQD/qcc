@@ -1,0 +1,11 @@
+add_mlir_dialect_library(
+  QCCOQ3Transforms
+  AutoOutput.cpp
+  LINK_LIBS
+  PRIVATE
+  MLIRFunctionInterfaces
+  MLIRIR
+  MLIRPass
+  MLIRSupport
+  QCCOQ3Dialect
+  QCCQccDialect)

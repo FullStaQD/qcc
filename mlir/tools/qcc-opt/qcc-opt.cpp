@@ -19,6 +19,7 @@
 #include "qcc/Conversion/ToHiSEPQ/ToHiSEPQ.h"
 #include "qcc/Conversion/ToQIR/ToQIR.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h"
+#include "qcc/Dialect/OQ3/Transforms/Passes.h"
 #include "qcc/Dialect/QCirc/Transforms/Passes.h"
 #include "qcc/Dialect/QRef/Transforms/Passes.h"
 #include "qcc/Dialect/QVec/Transforms/Passes.h"
@@ -92,6 +93,7 @@ int main(int argc, char** argv) {
   qcc::registerQCircPasses();
   qcc::registerQRefPasses();
   qcc::magic::registerMagicPasses();
+  qcc::oq3::registerOQ3Passes();
   qcc::registerQccAttachDevice();
   qcc::registerQccOneShotBufferize();
 

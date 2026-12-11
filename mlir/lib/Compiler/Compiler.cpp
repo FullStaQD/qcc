@@ -11,6 +11,7 @@
 
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
 #include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
+#include "qcc/Conversion/OQ3ToQRef/OQ3ToQRef.h"
 #include "qcc/Dialect/QRef/Transforms/Passes.h"
 #include "qcc/Dialect/Qcc/Transforms/Passes.h"
 #include "qcc/QuantumDevice/QuantumDeviceRegistry.h"
@@ -21,6 +22,7 @@
 #include "mlir/Dialect/Bufferization/Transforms/Passes.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Linalg/Passes.h"
+#include "mlir/Dialect/MemRef/Transforms/Passes.h"
 #include "mlir/Dialect/SCF/Transforms/Passes.h"
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Pass/PassRegistry.h"
@@ -32,17 +34,33 @@
 /// Lower Qrisp to qref and standard MLIR dialects.
 static void addLoweringQrisp(mlir::PassManager& pm);
 
+/// Lower OpenQASM to qref and standard MLIR dialects.
+static void addLoweringOpenQasm(mlir::PassManager& pm);
+
 namespace qcc {
 
-mlir::LogicalResult buildPipeline(mlir::PassManager& pm, const Target* target, llvm::ArrayRef<FeatureFlag> features,
-                                  unsigned numQubitControlLines, const QuantumDeviceKind* quantumDevice,
-                                  llvm::StringRef deviceDescription) {
+/// Adds the lowering from the dialects that `frontend` emits to qref and standard MLIR dialects.
+static void addLoweringFrontend(mlir::PassManager& pm, Frontend frontend) {
+  switch (frontend) {
+  case Frontend::Qrisp:
+    addLoweringQrisp(pm);
+    return;
+  case Frontend::OpenQasm:
+    addLoweringOpenQasm(pm);
+    return;
+  }
+  llvm_unreachable("unhandled frontend");
+}
+
+mlir::LogicalResult buildPipeline(mlir::PassManager& pm, Frontend frontend, const Target* target,
+                                  llvm::ArrayRef<FeatureFlag> features, unsigned numQubitControlLines,
+                                  const QuantumDeviceKind* quantumDevice, llvm::StringRef deviceDescription) {
   if (!deviceDescription.empty()) {
     QccAttachDeviceOptions attachOptions;
     attachOptions.file = deviceDescription.str();
     pm.addPass(qcc::createQccAttachDevice(attachOptions));
   }
-  addLoweringQrisp(pm);
+  addLoweringFrontend(pm, frontend);
   quantumDevice->addLoweringPasses(pm);
   return target->addLoweringPasses(pm, features, numQubitControlLines);
 }
@@ -120,6 +138,27 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
   pm.addPass(mlir::createMem2Reg());
 
   // Cleanup. It also folds the extracts from the arrays of static qubits that `qref-assign-qubits` creates.
+  pm.addPass(mlir::createSCCPPass());
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());
+}
+
+static void addLoweringOpenQasm(mlir::PassManager& pm) {
+  // The `oq3` module goes straight to `qref`. No `qc` stage is needed in between.
+  // TODO: Only physical qubits (`$n`) lower to static qubits so far. Virtual qubits (`qubit q;`) become `qcc.alloc`,
+  // which nothing lowers to static qubits yet.
+  // The conversion records the program's `output` variables.
+  pm.addPass(qcc::createConvertOQ3ToQRef());
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
+
+  // Classical variables are `memref.alloca`s, and an element of a register is accessed through a `memref.subview`.
+  // Fold the subviews into the loads and stores.
+  pm.addNestedPass<mlir::func::FuncOp>(mlir::memref::createFoldMemRefAliasOpsPass());
+  // Scalar Replacement of Aggregates: Split registers into single elements.
+  pm.addPass(mlir::createSROA());
+  // Promote stack-allocated variables (e.g. `memref<i64>`) to plain register-values (e.g. `i64`).
+  pm.addPass(mlir::createMem2Reg());
+
   pm.addPass(mlir::createSCCPPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCSEPass());

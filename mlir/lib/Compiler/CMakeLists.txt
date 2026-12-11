@@ -14,6 +14,7 @@ add_mlir_library(
   QCCJaspDialect
   # Passes
   MLIRLinalgTransforms
+  MLIRMemRefTransforms
   MLIRSCFTransforms
   MLIRAffineToStandard
   MLIRAffineTransforms
@@ -21,6 +22,7 @@ add_mlir_library(
   MLIRBufferizationTransforms
   QCCAffineRaise
   QCCJaspToQRef
+  QCCOQ3ToQRef
   QCCQccTransforms
   QCCQRefTransforms
   QCCQuantumDevice
