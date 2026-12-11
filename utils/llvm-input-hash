@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Byte order for the patch glob below, so the hash does not depend on the locale.
+export LC_ALL=C
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/}
+
+Print the input hash of the LLVM build: a SHA-256 over the files that define it, both their paths and contents. A
+prebuilt LLVM records the input hash it was built from. If the hash of a checkout differs, the LLVM inputs changed
+since.
+
+The hash is the SHA-256 of what sha256sum prints for these files, in this order, run in the repo root:
+
+  third-party/llvm/base.rev
+  third-party/llvm/llvm-cmake-presets.json
+  third-party/llvm/patches/qisa/*.patch   (sorted by name in byte order)
+
+Options:
+  -h, --help   Show this message.
+EOF
+}
+
+if [[ $# -gt 0 ]]; then
+  case "$1" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "${0##*/}: unknown argument: $1" >&2
+    usage >&2
+    exit 1
+    ;;
+  esac
+fi
+
+# The repo root without git, so that this also works on a plain copy of the files, e.g. in a container build.
+REPO_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$REPO_ROOT"
+
+# sha256sum on Linux, shasum on macOS. Both print "<sha256>  <file>".
+sha256() {
+  if command -v sha256sum >/dev/null; then
+    sha256sum "$@"
+  else
+    shasum -a 256 "$@"
+  fi
+}
+
+# The patches as utils/provision-llvm applies them. With no patches at all the glob expands to nothing.
+shopt -s nullglob
+FILES=(
+  third-party/llvm/base.rev
+  third-party/llvm/llvm-cmake-presets.json
+  third-party/llvm/patches/qisa/*.patch
+)
+
+# A separate step, so that a missing file fails the script instead of changing the hash.
+LISTING=$(sha256 "${FILES[@]}")
+printf '%s\n' "$LISTING" | sha256 | cut -d' ' -f1
