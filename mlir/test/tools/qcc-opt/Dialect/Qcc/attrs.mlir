@@ -23,4 +23,10 @@ module attributes {qcc.device = #magic.device<name = "single-trap", time_unit_ns
   // Reusable gate kinds and basis attributes.
   // CHECK: "foreign.attrs"() {basis = #qcc<basis x>, pair_gate = #qcc<pair_gate cx>, single_gate = #qcc<single_gate rz>} : () -> ()
   "foreign.attrs"() {basis = #qcc<basis x>, pair_gate = #qcc<pair_gate cx>, single_gate = #qcc<single_gate rz>} : () -> ()
+
+  // The constants of sized angles: an n-bit value, a fraction of 2π. The type is `!qcc.angle<n>`.
+  // CHECK: "foreign.angles"() {full = #qcc.angle<8, 255> : !qcc.angle<8>, half = #qcc.angle<8, 128> : !qcc.angle<8>, one_bit = #qcc.angle<1, 1> : !qcc.angle<1>} : () -> ()
+  "foreign.angles"() {full = #qcc.angle<8, 255>, half = #qcc.angle<8, 128>, one_bit = #qcc.angle<1, 1>} : () -> ()
+  // CHECK: "foreign.types"() : () -> (!qcc.angle, !qcc.angle<1>, !qcc.angle<128>)
+  "foreign.types"() : () -> (!qcc.angle, !qcc.angle<1>, !qcc.angle<128>)
 }

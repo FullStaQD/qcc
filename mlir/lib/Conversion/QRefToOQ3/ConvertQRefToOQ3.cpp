@@ -441,13 +441,13 @@ LogicalResult Translator::translateAlloca(memref::AllocaOp op) {
   const std::string name = freshName("c");
   if (type.getRank() == 0) {
     values[op.getResult()] =
-        DeclareOp::create(builder, loc, RefType::get(BitType::get(context)), name, Value(), Value());
+        DeclareOp::create(builder, loc, RefType::get(BitType::get(context)), false, false, name, Value(), Value());
     return success();
   }
   const int64_t size = type.getDimSize(0);
   Value designator = createInt(loc, llvm::APInt(64, size));
-  values[op.getResult()] =
-      DeclareOp::create(builder, loc, RefType::get(BitsType::get(context, size)), name, designator, Value());
+  values[op.getResult()] = DeclareOp::create(builder, loc, RefType::get(BitsType::get(context, size)), false, false,
+                                             name, designator, Value());
   return success();
 }
 
@@ -634,8 +634,8 @@ LogicalResult Translator::translateMeasure(qref::MeasureOp op) {
     call(loc, "h", {}, *qubit);
   }
   Value measure = MeasureOp::create(builder, loc, BitType::get(context), *qubit);
-  storedBits[bit] =
-      DeclareOp::create(builder, loc, RefType::get(BitType::get(context)), freshName("m"), Value(), measure);
+  storedBits[bit] = DeclareOp::create(builder, loc, RefType::get(BitType::get(context)), false, false, freshName("m"),
+                                      Value(), measure);
   if (isX) {
     call(loc, "h", {}, *qubit);
   }

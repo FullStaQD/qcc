@@ -93,6 +93,24 @@ static LogicalResult verifyWidthEntries(DataLayoutEntryListRef entries, Location
 /// The number of bytes used to store `bits` many bits.
 static uint64_t getScalarAlignment(uint64_t bits) { return llvm::PowerOf2Ceil(llvm::divideCeil(bits, 8)); }
 
+llvm::TypeSize NativeUIntType::getTypeSizeInBits(const DataLayout& dataLayout, DataLayoutEntryListRef params) const {
+  if (const std::optional<uint64_t> width = getEntryWidth(params)) {
+    return llvm::TypeSize::getFixed(*width);
+  }
+  return dataLayout.getTypeSizeInBits(NativeIntType::get(getContext()));
+}
+
+uint64_t NativeUIntType::getABIAlignment(const DataLayout& dataLayout, DataLayoutEntryListRef params) const {
+  return getScalarAlignment(getTypeSizeInBits(dataLayout, params).getFixedValue());
+}
+
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): signature is declared by TableGen
+LogicalResult NativeUIntType::verifyEntries(DataLayoutEntryListRef entries, Location loc) const {
+  return verifyWidthEntries(entries, loc, "a positive integer", [](const APInt& width) {
+    return width.isStrictlyPositive() && width.getActiveBits() <= IntegerType::kMaxWidth;
+  });
+}
+
 llvm::TypeSize NativeIntType::getTypeSizeInBits(const DataLayout& dataLayout, DataLayoutEntryListRef params) const {
   if (const std::optional<uint64_t> width = getEntryWidth(params)) {
     return llvm::TypeSize::getFixed(*width);

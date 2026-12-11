@@ -13,7 +13,33 @@
 include "qcc/Dialect/Qcc/IR/QccDialect.td"
 include "qcc/Dialect/Qcc/IR/QccEnums.td"
 
+include "mlir/IR/AttrTypeBase.td"
+include "mlir/IR/BuiltinAttributeInterfaces.td"
 include "mlir/IR/EnumAttr.td"
+
+//===----------------------------------------------------------------------===//
+// Angle attribute
+//===----------------------------------------------------------------------===//
+
+def Qcc_AngleAttr : AttrDef<Qcc_Dialect, "Angle", [TypedAttrInterface]> {
+  let mnemonic = "angle";
+  let summary = "constant of a sized angle";
+  let description = [{
+        The value of an `angle[n]` constant: the `n`-bit integer `v` that stands for the fraction `v / 2^n` of 2π. The
+        type is `!qcc.angle<n>`.
+
+        Example: `#qcc.angle<8, 64>` is π/2 as an 8-bit angle.
+    }];
+
+  let parameters = (ins "unsigned":$width,
+                        APIntParameter<"the value, `width` bits wide">:$value);
+  let hasCustomAssemblyFormat = 1;
+  let genVerifyDecl = 1;
+  let extraClassDeclaration = [{
+    /// The type `!qcc.angle<width>`.
+    [[nodiscard]] ::mlir::Type getType() const;
+  }];
+}
 
 //===----------------------------------------------------------------------===//
 // Gate kind attributes

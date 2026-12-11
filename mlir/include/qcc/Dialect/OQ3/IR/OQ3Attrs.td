@@ -134,4 +134,8 @@ def OQ3_MathConstantKindAttr : EnumAttr<OQ3_Dialect, OQ3_MathConstantKind, "math
   let assemblyFormat = "$value";
 }
 
+def OQ3_BuiltinFunctionAttr : EnumAttr<OQ3_Dialect, OQ3_BuiltinFunction, "builtin_function"> {
+  let assemblyFormat = "$value";
+}
+
 #endif // INCLUDE_QCC_DIALECT_OQ3_IR_OQ3ATTRS_TD_

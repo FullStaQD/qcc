@@ -265,7 +265,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
     %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
     %bit = qcc.ref.load %c : !qcc.ref<!oq3.bit>
-    // expected-error @below {{'oq3.qubit_decl' op designator must be a native integer, got '!oq3.bit'}}
+    // expected-error @below {{'oq3.qubit_decl' op operand #0 must be integer, but got '!oq3.bit'}}
     %q = oq3.qubit_decl "q" [%bit : !oq3.bit] : !oq3.qreg<1>
     return
   }
@@ -275,8 +275,8 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
-    // expected-error @below {{'oq3.declare' op declares a variable of type '!oq3.int', but only 'bit' and 'bit[n]' variables are supported}}
-    %i = oq3.declare "i" : !qcc.ref<!oq3.int>
+    // expected-error @below {{'oq3.declare' op declares a variable of type 'tensor<2xi1>', which is not a classical scalar type of OpenQASM}}
+    %i = oq3.declare "i" : !qcc.ref<tensor<2xi1>>
     return
   }
 }
@@ -298,7 +298,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
     %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
     %zero = oq3.constant #oq3.int<0> : !oq3.int
-    // expected-error @below {{'oq3.subref' op can only index a bit register, got '!qcc.ref<!oq3.bit>'}}
+    // expected-error @below {{'oq3.subref' op cannot index a value of type '!oq3.bit', only a bit register, a sized integer, and a sized angle}}
     %c0 = oq3.subref %c[%zero] : !qcc.ref<!oq3.bit>, !oq3.int -> !qcc.ref<!oq3.bit>
     return
   }
@@ -321,20 +321,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
     %one = oq3.constant #oq3.int<1> : !oq3.int
-    %zero = oq3.constant #oq3.int<0> : !oq3.int
-    %size = oq3.binary div %one, %zero : !oq3.int
-    // expected-error @below {{'oq3.qubit_decl' op designator must be a constant expression}}
-    %q = oq3.qubit_decl "q" [%size : !oq3.int] : !oq3.qreg<1>
-    return
-  }
-}
-
-// -----
-
-module attributes {oq3.version = #oq3.version<3, 1>} {
-  func.func @main() attributes {qcc.entry_point} {
-    %one = oq3.constant #oq3.int<1> : !oq3.int
-    // expected-error @below {{'oq3.declare' op declares a single bit, so it takes no designator}}
+    // expected-error @below {{'oq3.declare' op declares a variable of type '!oq3.bit', so it takes no designator}}
     %c = oq3.declare "c" [%one : !oq3.int] : !qcc.ref<!oq3.bit>
     return
   }
@@ -347,7 +334,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %two = oq3.constant #oq3.int<2> : !oq3.int
     %c = oq3.declare "c" [%two : !oq3.int] : !qcc.ref<!oq3.bits<2>>
     %zero = oq3.constant #oq3.int<0> : !oq3.int
-    // expected-error @below {{'oq3.subref' op a bit of a bit register has type '!qcc.ref<!oq3.bit>', got '!qcc.ref<!oq3.bits<1>>'}}
+    // expected-error @below {{'oq3.subref' op the selection has type '!qcc.ref<!oq3.bit>', got '!qcc.ref<!oq3.bits<1>>'}}
     %c0 = oq3.subref %c[%zero] : !qcc.ref<!oq3.bits<2>>, !oq3.int -> !qcc.ref<!oq3.bits<1>>
     return
   }
@@ -376,27 +363,27 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 %a = oq3.constant #oq3.int<1> : !oq3.int
 %b = oq3.constant #oq3.float<"1.0"> : !oq3.float
-// expected-error @below {{'oq3.binary' op unsupported operand types '!oq3.int' and '!oq3.float' with result type '!oq3.float' for 'add'}}
+// expected-error @below {{'oq3.binary' op cannot apply 'add' to '!oq3.int' and '!oq3.float'}}
 %c = oq3.binary add %a, %b : (!oq3.int, !oq3.float) -> !oq3.float
 
 // -----
 
 %f = oq3.constant #oq3.float<"1.0"> : !oq3.float
 %a = oq3.cast %f implicit : !oq3.float -> !qcc.angle
-// expected-error @below {{'oq3.binary' op cannot multiply two angles; scale an angle by an integer instead}}
+// expected-error @below {{'oq3.binary' op cannot apply 'mul' to '!qcc.angle' and '!qcc.angle'}}
 %c = oq3.binary mul %a, %a : !qcc.angle
 
 // -----
 
 %f = oq3.constant #oq3.float<"1.0"> : !oq3.float
-// expected-error @below {{'oq3.cast' op unsupported cast from '!oq3.float' to '!oq3.int'}}
-%i = oq3.cast %f implicit : !oq3.float -> !oq3.int
+// expected-error @below {{'oq3.cast' op unsupported cast from '!oq3.float' to '!oq3.bit'}}
+%i = oq3.cast %f implicit : !oq3.float -> !oq3.bit
 
 // -----
 
 %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
 %b = qcc.ref.load %c : !qcc.ref<!oq3.bit>
-// expected-error @below {{'oq3.unary' op unsupported operand type '!oq3.bit'}}
+// expected-error @below {{'oq3.unary' op cannot apply 'neg' to '!oq3.bit'}}
 %n = oq3.unary neg %b : !oq3.bit
 
 // -----
@@ -443,7 +430,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 // -----
 
-// expected-error @below {{'oq3.constant' op unsupported literal 1 : i64}}
+// expected-error @below {{'oq3.constant' op an integer constant has type 'i1' (bool), 'siN' or 'uiN', got 'i64'}}
 %x = "oq3.constant"() {value = 1 : i64} : () -> i64
 
 // -----
@@ -453,7 +440,7 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %two = oq3.constant #oq3.int<2> : !oq3.int
     %q = oq3.qubit_decl "q" [%two : !oq3.int] : !oq3.qreg<2>
     %zero = oq3.constant #oq3.float<"0.0"> : !oq3.float
-    // expected-error @below {{'oq3.qubit_index' op index must be a native integer, got '!oq3.float'}}
+    // expected-error @below {{'oq3.qubit_index' op operand #1 must be integer, but got '!oq3.float'}}
     %q0 = oq3.qubit_index %q[%zero] : !oq3.qreg<2>, !oq3.float
     return
   }
@@ -550,3 +537,383 @@ module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.int = "wide">} {}
 
 // expected-error @below {{the data layout entry for '!oq3.float' must be 16, 32, 64 or 128}}
 module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.float = 48>} {}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    // expected-error @below {{'oq3.declare' op cannot be both an input and an output}}
+    %x = oq3.declare input output "x" : !qcc.ref<!oq3.int>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %one = oq3.constant #oq3.int<1> : !oq3.int
+    // expected-error @below {{'oq3.declare' op an input or output has no initial value}}
+    %x = oq3.declare input "x" = %one : !oq3.int : !qcc.ref<!oq3.int>
+    return
+  }
+}
+
+// -----
+
+// expected-error @below {{'oq3.declare' op an input or output is only valid directly in the entry function}}
+%x = oq3.declare output "x" : !qcc.ref<!oq3.int>
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %eight = oq3.constant #oq3.int<8> : !oq3.int
+    // expected-error @below {{'oq3.declare' op designator evaluates to 8, but the type has size 32}}
+    %x = oq3.declare "x" [%eight : !oq3.int] : !qcc.ref<si32>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %one = oq3.constant #oq3.int<1> : !oq3.int
+    // expected-error @below {{'oq3.declare' op declares a variable of type '!oq3.int', so it takes no designator}}
+    %x = oq3.declare "x" [%one : !oq3.int] : !qcc.ref<!oq3.int>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  // expected-error @below {{'oq3.const' op has the type 'tensor<2xi1>', which is not a classical scalar type of OpenQASM}}
+  oq3.const @c : tensor<2xi1> {
+    %lit = oq3.constant #oq3.int<1> : !oq3.int
+    oq3.yield %lit : !oq3.int
+  }
+  func.func @main() attributes {qcc.entry_point} {
+    oq3.defined @c
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  // expected-error @below {{'oq3.const' op yields a value of type '!oq3.int', but has the type 'si32'}}
+  oq3.const @c : si32 {
+    %lit = oq3.constant #oq3.int<1> : !oq3.int
+    oq3.yield %lit : !oq3.int
+  }
+  func.func @main() attributes {qcc.entry_point} {
+    oq3.defined @c
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  oq3.const @c : !oq3.int {
+    // expected-error @below {{'oq3.declare' op is not allowed in the initializer of a constant}}
+    %x = oq3.declare "x" : !qcc.ref<!oq3.int>
+    %lit = oq3.constant #oq3.int<1> : !oq3.int
+    oq3.yield %lit : !oq3.int
+  }
+  func.func @main() attributes {qcc.entry_point} {
+    oq3.defined @c
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    // expected-error @below {{'oq3.get_const' op refers to '@missing', which is not a global constant}}
+    %c = oq3.get_const @missing : !oq3.int
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  oq3.const @c : si32 {
+    %lit = oq3.constant #oq3.int<1> : !oq3.int
+    %v = oq3.cast %lit implicit : !oq3.int -> si32
+    oq3.yield %v : si32
+  }
+  func.func @main() attributes {qcc.entry_point} {
+    oq3.defined @c
+    // expected-error @below {{'oq3.get_const' op has the type '!oq3.int', but '@c' has the type 'si32'}}
+    %c = oq3.get_const @c : !oq3.int
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  oq3.const @c : !oq3.int {
+    %lit = oq3.constant #oq3.int<1> : !oq3.int
+    oq3.yield %lit : !oq3.int
+  }
+  func.func @main() attributes {qcc.entry_point} {
+    // expected-error @below {{'oq3.get_const' op uses '@c' before its definition}}
+    %c = oq3.get_const @c : !oq3.int
+    // expected-note @below {{it is defined here}}
+    oq3.defined @c
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  // expected-error @below {{'oq3.const' op is a global definition, but the entry body has no 'oq3.defined @c' marker for its position}}
+  oq3.const @c : !oq3.int {
+    %lit = oq3.constant #oq3.int<1> : !oq3.int
+    oq3.yield %lit : !oq3.int
+  }
+  func.func @main() attributes {qcc.entry_point} {
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<si32>
+    %v = qcc.ref.load %x : !qcc.ref<si32>
+    // expected-error @below {{'oq3.compound_assign' op 'land' is not a compound assignment operator}}
+    oq3.compound_assign land %x, %v : !qcc.ref<si32>, si32
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<si32>
+    %f = oq3.constant #oq3.float<"1.0"> : !oq3.float
+    // expected-error @below {{'oq3.compound_assign' op cannot apply 'add' to a variable of type 'si32' and a value of type '!oq3.float' and store the result}}
+    oq3.compound_assign add %x, %f : !qcc.ref<si32>, !oq3.float
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.int>
+    %v = qcc.ref.load %x : !qcc.ref<!oq3.int>
+    %i = oq3.constant #oq3.int<0> : !oq3.int
+    // expected-error @below {{'oq3.index' op cannot index the bits of '!oq3.int', which has no specified width}}
+    %b = oq3.index %v[%i] : !oq3.int, !oq3.int -> !oq3.bit
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %f = oq3.constant #oq3.float<"1.0"> : !oq3.float
+    %i = oq3.constant #oq3.int<0> : !oq3.int
+    // expected-error @below {{'oq3.index' op cannot index a value of type '!oq3.float', only a bit register, a sized integer, and a sized angle}}
+    %b = oq3.index %f[%i] : !oq3.float, !oq3.int -> !oq3.bit
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<ui8>
+    %v = qcc.ref.load %x : !qcc.ref<ui8>
+    %i = oq3.constant #oq3.int<8> : !oq3.int
+    // expected-error @below {{'oq3.index' op index 8 is out of range for size 8}}
+    %b = oq3.index %v[%i] : ui8, !oq3.int -> !oq3.bit
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<8>>
+    %v = qcc.ref.load %x : !qcc.ref<!oq3.bits<8>>
+    %a = oq3.constant #oq3.int<1> : !oq3.int
+    %b = oq3.constant #oq3.int<2> : !oq3.int
+    %range = oq3.range start %a : !oq3.int stop %b : !oq3.int
+    // expected-error @below {{'oq3.index' op the selection has type '!oq3.bits<2>', got '!oq3.bits<3>'}}
+    %s = oq3.index %v[%range] : !oq3.bits<8>, !oq3.range -> !oq3.bits<3>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<8>>
+    %v = qcc.ref.load %x : !qcc.ref<!oq3.bits<8>>
+    %a = oq3.constant #oq3.int<1> : !oq3.int
+    %n = oq3.declare "n" : !qcc.ref<!oq3.int>
+    %nv = qcc.ref.load %n : !qcc.ref<!oq3.int>
+    %range = oq3.range start %a : !oq3.int stop %nv : !oq3.int
+    // expected-error @below {{'oq3.index' op the range or set of a slice must be a constant expression}}
+    %s = oq3.index %v[%range] : !oq3.bits<8>, !oq3.range -> !oq3.bits<2>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<8>>
+    %v = qcc.ref.load %x : !qcc.ref<!oq3.bits<8>>
+    %i = oq3.constant #oq3.int<1> : !oq3.int
+    // expected-error @below {{'oq3.index' op the selection has type '!oq3.bit', got '!oq3.bits<1>'}}
+    %s = oq3.index %v[%i] : !oq3.bits<8>, !oq3.int -> !oq3.bits<1>
+    return
+  }
+}
+
+// -----
+
+%f = oq3.constant #oq3.float<"1.0"> : !oq3.float
+// expected-error @below {{'oq3.range' op operand #0 must be integer, but got '!oq3.float'}}
+%r = oq3.range start %f : !oq3.float
+
+// -----
+
+// expected-error @below {{'oq3.set' op a set has at least one element}}
+%s = "oq3.set"() : () -> !oq3.set
+
+// -----
+
+%i = oq3.constant #oq3.int<1> : !oq3.int
+// expected-error @below {{'oq3.discard' op is only valid directly in the entry function ('qcc.entry_point')}}
+oq3.discard %i : !oq3.int
+
+// -----
+
+%i = oq3.constant #oq3.int<1> : !oq3.int
+// expected-error @below {{'oq3.builtin_call' op 'sin' cannot be applied to ('!oq3.int')}}
+%s = oq3.builtin_call sin(%i : !oq3.int) : !oq3.float
+
+// -----
+
+%f = oq3.constant #oq3.float<"1.0"> : !oq3.float
+// expected-error @below {{'oq3.builtin_call' op 'sin' has the result type '!oq3.float', got '!oq3.int'}}
+%s = oq3.builtin_call sin(%f : !oq3.float) : !oq3.int
+
+// -----
+
+%i = oq3.constant #oq3.int<1> : !oq3.int
+// expected-error @below {{'oq3.binary' op 'lt' of '!oq3.int' and '!oq3.int' has type 'i1', got '!oq3.int'}}
+%r = oq3.binary lt %i, %i : !oq3.int
+
+// -----
+
+%i = oq3.constant #oq3.int<1> : !oq3.int
+// expected-error @below {{'oq3.unary' op cannot apply 'lognot' to '!oq3.int'}}
+%r = oq3.unary lognot %i : !oq3.int
+
+// -----
+
+%i = oq3.constant #oq3.int<1> : !oq3.int
+// expected-error @below {{'oq3.cast' op unsupported cast from '!oq3.int' to '!qcc.angle'}}
+%r = oq3.cast %i : !oq3.int -> !qcc.angle
+
+// -----
+
+// expected-error @below {{'oq3.constant' op a floating-point constant has type 'f16', 'f32', 'f64' or 'f128', got 'f80'}}
+%r = oq3.constant 1.0 : f80
+
+// -----
+
+// expected-error @below {{'oq3.constant' op an integer constant has type 'i1' (bool), 'siN' or 'uiN', got 'i8'}}
+%r = oq3.constant 1 : i8
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %one = oq3.constant #oq3.int<1> : !oq3.int
+    // expected-error @below {{'oq3.declare' op an input or output has no initial value}}
+    %x = oq3.declare output "x" = %one : !oq3.int : !qcc.ref<!oq3.int>
+    return
+  }
+}
+
+// -----
+
+// A range that runs against its step selects nothing.
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<8>>
+    %v = qcc.ref.load %x : !qcc.ref<!oq3.bits<8>>
+    %three = oq3.constant #oq3.int<3> : !oq3.int
+    %one = oq3.constant #oq3.int<1> : !oq3.int
+    %range = oq3.range start %three : !oq3.int stop %one : !oq3.int
+    // expected-error @below {{'oq3.index' op cannot evaluate the slice: the range selects no element}}
+    %s = oq3.index %v[%range] : !oq3.bits<8>, !oq3.range -> !oq3.bits<1>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<8>>
+    %zero = oq3.constant #oq3.int<0> : !oq3.int
+    %range = oq3.range step %zero : !oq3.int
+    // expected-error @below {{'oq3.subref' op cannot evaluate the slice: the step of a range must not be zero}}
+    %s = oq3.subref %x[%range] : !qcc.ref<!oq3.bits<8>>, !oq3.range -> !qcc.ref<!oq3.bits<8>>
+    return
+  }
+}
+
+// -----
+
+// A float does not narrow to an integer implicitly, only with an explicit cast.
+%f = oq3.constant #oq3.float<"1.0"> : !oq3.float
+// expected-error @below {{'oq3.cast' op the cast from '!oq3.float' to 'si32' is not implicit}}
+%i = oq3.cast %f implicit : !oq3.float -> si32
+
+// -----
+
+%f = oq3.constant 1.0 : f64
+// expected-error @below {{'oq3.cast' op the cast from 'f64' to 'f32' is not implicit}}
+%g = oq3.cast %f implicit : f64 -> f32
+
+// -----
+
+// The implicit promotion of an integer to an angle takes two casts, through a float.
+%i = oq3.constant #oq3.int<1> : !oq3.int
+// expected-error @below {{'oq3.cast' op unsupported cast from '!oq3.int' to '!qcc.angle'}}
+%a = oq3.cast %i implicit : !oq3.int -> !qcc.angle
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 2>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %f = oq3.constant #oq3.float<"2.0"> : !oq3.float
+    // expected-error @below {{'oq3.builtin_call' op 'pow' is not a built-in function from OpenQASM 3.2 on; use 'oq3.binary pow'}}
+    %p = oq3.builtin_call pow(%f, %f : !oq3.float, !oq3.float) : !oq3.float
+    return
+  }
+}
