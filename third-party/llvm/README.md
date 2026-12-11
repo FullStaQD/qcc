@@ -21,27 +21,22 @@ cd <repo-root>
 ./utils/provision-llvm /path/where/to/put/llvm-project-patched
 ```
 
-Now configure and build LLVM with the CMake presets in `llvm-cmake-presets.json`:
-
-- `qcc-llvm-assertions`: a release build with assertions, e.g. for qcc development and CI.
-- `qcc-llvm-release`: the same without assertions, e.g. for qcc releases.
-
-With CMake 4.4 or newer you can use our presets directly:
+We provide a recommended LLVM build configuration in `llvm-cmake-presets.json` which is also used by CI.
+`provision-llvm` copies it to the self-ignoring directory `.qcc/` in the LLVM checkout. With CMake 4.4 or newer you can
+use it directly:
 
 ```shell
 cd /path/to/llvm-project-patched
-cmake --presets-file /path/to/qcc/third-party/llvm/llvm-cmake-presets.json \
-  --preset qcc-llvm-assertions -S llvm
+cmake --presets-file .qcc/llvm-cmake-presets.json --preset qcc-llvm-assertions -S llvm
 cmake --build build/qcc-llvm-assertions
 ```
 
-Otherwise or if you need more control create your own `llvm/CMakeUserPresets.json` in the LLVM checkout and inherit from
-our provided presets file:
+Otherwise, or if you need more control, include it from your own `llvm/CMakeUserPresets.json` and inherit from it:
 
 ```json
 {
   "version": 6,
-  "include": ["/path/to/qcc/third-party/llvm/llvm-cmake-presets.json"],
+  "include": ["../.qcc/llvm-cmake-presets.json"],
   "configurePresets": [
     {
       "name": "my-llvm",
