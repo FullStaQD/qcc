@@ -25,10 +25,12 @@
 
 #include "llvm/ADT/APInt.h" // IWYU pragma: keep
 #include "llvm/ADT/STLFunctionalExtras.h"
+#include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringRef.h"
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <variant>
 
 //===----------------------------------------------------------------------===//
@@ -103,15 +105,72 @@ std::optional<GateSignature> lookupBuiltinGate(llvm::StringRef name);
 std::optional<GateSignature> lookupStandardGate(llvm::StringRef name);
 
 //===----------------------------------------------------------------------===//
+// Type rules
+//===----------------------------------------------------------------------===//
+
+/// True iff `type` is `i1`.
+bool isBoolType(mlir::Type type);
+
+/// Whether `type` is an integer type of oq3 IR: `!oq3.int`, `!oq3.uint`, `siN` or `uiN`.
+bool isIntLike(mlir::Type type);
+
+/// Whether `type` is a signed integer type of oq3 IR, `!oq3.int` or `siN`. Only meaningful if `isIntLike(type)`.
+bool isSignedIntLike(mlir::Type type);
+
+/// Whether `type` is a floating-point type of oq3 IR: `!oq3.float`, `f16`, `f32`, `f64` or `f128`.
+bool isFloatLike(mlir::Type type);
+
+/// Whether `type` is `!qcc.angle` or `!qcc.angle<n>`.
+bool isAngleLike(mlir::Type type);
+
+/// Whether `type` is a type that a classical scalar variable of oq3 IR can have: `bool`, `bit`, `bit[n]`, an integer,
+/// floating-point number or angle.
+bool isScalarType(mlir::Type type);
+
+/// Returns the `n` of a type with a size: `bit[n]`, `qubit[n]`, `int[n]`, `uint[n]`, `float[n]`, `angle[n]`. Returns
+/// nullopt for the types without one, which includes the machine-sized types (`!oq3.int`, `!oq3.uint`, `!oq3.float`,
+/// unsized `!qcc.angle`) and signless integers such as `bool`.
+std::optional<int64_t> getTypeSize(mlir::Type type);
+
+/// Returns the OpenQASM spelling of `type`, for diagnostics and export.
+std::string describeType(mlir::Type type);
+
+/// Returns the type of `lhs op rhs`, or null if the operator cannot be applied to these types.
+mlir::Type inferBinaryResultType(BinaryKind kind, mlir::Type lhs, mlir::Type rhs);
+
+/// Looks up the signature of the given builtin function and returns the result type of the
+/// call `function(args)`, or null if the function has no overload for these argument types.
+mlir::Type inferBuiltinResultType(BuiltinFunction function, mlir::TypeRange args);
+
+/// Whether the operator `kind` can be applied to a value of type `type`.
+bool isUnaryOperandSupported(UnaryKind kind, mlir::Type type);
+
+/// Returns the type that `lhs` and `rhs` are converted to for an operator that takes operands of one type, or null if
+/// there is none. This is the usual arithmetic conversion: a float beats an integer, a wider type a narrower one, and
+/// `bool` (or `bit`) is promoted to the other integer type.
+mlir::Type getCommonType(mlir::Type lhs, mlir::Type rhs);
+
+/// Whether `from` can be converted to `to` with an explicit cast.
+bool isCastSupported(mlir::Type from, mlir::Type to);
+
+/// Whether `from` is implicitly promoted to `to`.
+bool isImplicitCastSupported(mlir::Type from, mlir::Type to);
+
+//===----------------------------------------------------------------------===//
 // Constant evaluation
 //===----------------------------------------------------------------------===//
 
 /// The value of a const expression: an `int` or a `float`.
 using ConstantValue = std::variant<int64_t, double>;
 
+/// Whether `value` is a const expression: built from literals, math constants and global constants by pure
+/// operators, without variables or measurements.
+bool isConstExpression(mlir::Value value);
+
 /// Evaluates the const expression `value` without changing the IR.
 ///
-/// Fails if `value` is not a const expression, or if its evaluation overflows or divides by zero.
+/// Fails if `value` is not a const expression the evaluator supports, or if its evaluation overflows or divides by
+/// zero.
 mlir::FailureOr<ConstantValue>
 evaluateConstant(mlir::Value value, llvm::function_ref<mlir::InFlightDiagnostic(mlir::Operation*)> emitError = nullptr);
 
@@ -119,5 +178,15 @@ evaluateConstant(mlir::Value value, llvm::function_ref<mlir::InFlightDiagnostic(
 mlir::FailureOr<int64_t>
 evaluateConstantInt(mlir::Value value,
                     llvm::function_ref<mlir::InFlightDiagnostic(mlir::Operation*)> emitError = nullptr);
+
+/// Evaluates the positions that `index` selects from something of `size` elements, in selection order.
+///
+/// `index` is an integer, a range or a set, all const expressions. A negative position counts from the end.
+/// A range includes its end, and its omitted parts default to the whole of the object in the direction of the step.
+/// Fails if `index` is no const expression, a step is zero, a position is out of range, or a range selects nothing.
+/// Emits the diagnostic through `emitError`, if given.
+mlir::FailureOr<llvm::SmallVector<int64_t>>
+evaluateSelection(mlir::Value index, int64_t size,
+                  llvm::function_ref<mlir::InFlightDiagnostic(mlir::Operation*)> emitError = nullptr);
 
 } // namespace qcc::oq3

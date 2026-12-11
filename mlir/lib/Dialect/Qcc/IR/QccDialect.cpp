@@ -20,6 +20,8 @@
 #include "mlir/Interfaces/FunctionInterfaces.h"
 #include "mlir/Parser/Parser.h"
 
+#include "llvm/ADT/APInt.h"
+#include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/TypeSwitch.h" // IWYU pragma: keep
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/SourceMgr.h"
@@ -133,6 +135,77 @@ bool qcc::isClassicalType(Type type) {
     return isClassicalType(cast<ShapedType>(type).getElementType());
   }
   return isa<ClassicalTypeInterface, IntegerType, FloatType, IndexType, ComplexType>(type);
+}
+
+Type AngleType::parse(AsmParser& parser) {
+  if (failed(parser.parseOptionalLess())) {
+    return AngleType::get(parser.getContext());
+  }
+  const SMLoc loc = parser.getCurrentLocation();
+  unsigned width = 0;
+  if (parser.parseInteger(width) || parser.parseGreater()) {
+    return {};
+  }
+  if (width == 0) {
+    parser.emitError(loc) << "the width of an angle is at least 1";
+    return {};
+  }
+  return AngleType::get(parser.getContext(), width);
+}
+
+void AngleType::print(AsmPrinter& printer) const {
+  if (!isUnsized()) {
+    printer << "<" << getWidth() << ">";
+  }
+}
+
+Type AngleAttr::getType() const { return AngleType::get(getContext(), getWidth()); }
+
+Attribute AngleAttr::parse(AsmParser& parser, Type type) {
+  unsigned width = 0;
+  APInt value;
+  if (parser.parseLess()) {
+    return {};
+  }
+  const SMLoc loc = parser.getCurrentLocation();
+  if (parser.parseInteger(width) || parser.parseComma()) {
+    return {};
+  }
+  const SMLoc valueLoc = parser.getCurrentLocation();
+  OptionalParseResult result = parser.parseOptionalInteger(value);
+  if (!result.has_value() || failed(*result)) {
+    parser.emitError(valueLoc) << "expected the value of the angle";
+    return {};
+  }
+  if (parser.parseGreater()) {
+    return {};
+  }
+  if (value.getActiveBits() > width) {
+    parser.emitError(valueLoc) << "the value does not fit into " << width << " bit(s)";
+    return {};
+  }
+  if (type && type != AngleType::get(parser.getContext(), width)) {
+    parser.emitError(loc) << "the type of an angle constant of " << width << " bit(s) is '!qcc.angle<" << width
+                          << ">', got " << type;
+    return {};
+  }
+  return getChecked([&] { return parser.emitError(loc); }, parser.getContext(), width, value.zextOrTrunc(width));
+}
+
+void AngleAttr::print(AsmPrinter& printer) const {
+  printer << "<" << getWidth() << ", " << llvm::toString(getValue(), 10, /*Signed=*/false) << ">";
+}
+
+// The signature is generated, so the parameter cannot be taken by reference.
+// NOLINTNEXTLINE(performance-unnecessary-value-param)
+LogicalResult AngleAttr::verify(function_ref<InFlightDiagnostic()> emitError, unsigned width, APInt value) {
+  if (width == 0) {
+    return emitError() << "the width of an angle is at least 1";
+  }
+  if (value.getBitWidth() != width) {
+    return emitError() << "the value of an angle of " << width << " bit(s) is a " << width << "-bit integer";
+  }
+  return success();
 }
 
 LogicalResult RefType::verify(function_ref<InFlightDiagnostic()> emitError, Type elementType) {

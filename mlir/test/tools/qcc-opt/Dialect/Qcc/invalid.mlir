@@ -279,3 +279,30 @@ func.func @record_memref_of_floats(%buffer: memref<4xf64>) {
   qcc.record_memref %buffer : memref<4xf64>
   return
 }
+
+// -----
+
+// expected-error @below {{the width of an angle is at least 1}}
+func.func @zero_width_angle(%a: !qcc.angle<0>) {
+  return
+}
+
+// -----
+
+// expected-error @below {{the value does not fit into 4 bit(s)}}
+func.func private @f() attributes {value = #qcc.angle<4, 16>}
+
+// -----
+
+// expected-error @below {{the width of an angle is at least 1}}
+func.func private @g() attributes {value = #qcc.angle<0, 0>}
+
+// -----
+
+// expected-error @below {{the type of an angle constant of 8 bit(s) is '!qcc.angle<8>', got '!qcc.angle<4>'}}
+func.func private @h() attributes {value = #qcc.angle<8, 1> : !qcc.angle<4>}
+
+// -----
+
+// expected-error @below {{expected the value of the angle}}
+func.func private @i() attributes {value = #qcc.angle<8, x>}

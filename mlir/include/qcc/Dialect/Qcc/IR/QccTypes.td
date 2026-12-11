@@ -68,19 +68,36 @@ def Qcc_QubitRefType : TypeDef<Qcc_Dialect, "QubitRef"> {
     }];
 }
 
-// TODO: Move this to OQ3, qcc angle types should have specified precision.
+// TODO: Decide whether this belongs to OQ3.
 def Qcc_AngleType : TypeDef<Qcc_Dialect, "Angle", [Qcc_ClassicalTypeInterface]> {
   let mnemonic = "angle";
-  let summary = "angle of unspecified precision";
+  let summary = "angle, a fraction of 2π";
   let description = [{
-        An angle, a fraction of 2π, whose precision the target defines. This is OpenQASM's unsized `angle` and the type
-        of all gate parameters there.
+        An angle, a fraction of 2π. This is OpenQASM's `angle` and `angle[n]`.
+
+        `!qcc.angle` is the unsized angle, whose precision the target defines. It is the type of all gate parameters
+        in OpenQASM. `!qcc.angle<n>` is the angle of `n` bits, the fixed-point fraction `v / 2^n` of 2π for an
+        `n`-bit value `v`, with `n >= 1`. Its arithmetic is modulo 2^n.
 
         Example:
         ```mlir
         !qcc.angle
+        !qcc.angle<8>
         ```
     }];
+
+  let parameters = (ins "unsigned":$width);
+  let hasCustomAssemblyFormat = 1;
+  let builders = [
+    // The unsized angle.
+    TypeBuilder<(ins), [{
+      return $_get($_ctxt, 0);
+    }]>
+  ];
+  let extraClassDeclaration = [{
+    /// Whether this is the unsized angle, whose precision the target defines.
+    [[nodiscard]] bool isUnsized() const { return getWidth() == 0; }
+  }];
 }
 
 def Qcc_RefType : TypeDef<Qcc_Dialect, "Ref"> {
