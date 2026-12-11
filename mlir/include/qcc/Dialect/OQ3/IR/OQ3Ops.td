@@ -117,7 +117,7 @@ def OQ3_QubitDeclOp : OQ3_Op<"qubit_decl", [OQ3_WritesProgramStructure]> {
         ```
     }];
 
-  let arguments = (ins StrAttr:$name, Optional<AnyType>:$designator);
+  let arguments = (ins StrAttr:$name, Optional<OQ3_IntLike>:$designator);
   let results = (outs AnyTypeOf<[Qcc_QubitRefType, OQ3_QRegType]>:$result);
   let assemblyFormat = [{
         $name (` ` `[` $designator^ `:` type($designator) `]`)? attr-dict `:` qualified(type($result))
@@ -144,25 +144,32 @@ def OQ3_PhysicalQubitOp : OQ3_Op<"physical_qubit", [Pure]> {
 def OQ3_DeclareOp : OQ3_Op<"declare", [OQ3_WritesProgramStructure, AttrSizedOperandSegments]> {
   let summary = "classical variable declaration";
   let description = [{
-        Declares the classical variable `name` with an optional initial value and returns its storage.
+        Declares the classical variable `name` with an optional initial value and returns its storage. The variable
+        has one of the scalar types `bool`, `bit`, `bit[n]`, `int`, `int[n]`, `uint`, `uint[n]`, `float`, `float[n]`,
+        `angle` or `angle[n]`, i.e. the element type of the result.
 
-        TODO: For now only `bit` and `bit[n]` variables can be declared.
+        The optional designator is the expression of the size `n` in the source (`int[n] x;`); the verifier checks
+        that it evaluates to the size of the type. The unit attributes `input` and `output` mark `input T x;` and
+        `output T x;`. Both are only valid directly in the entry function, and neither has an initial value.
 
         Example:
         ```mlir
         %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
         %c2 = oq3.constant #oq3.int<2> : !oq3.int
         %d = oq3.declare "d" [%c2 : !oq3.int] = %bits : !oq3.bits<2> : !qcc.ref<!oq3.bits<2>>
+        %n = oq3.declare input "n" : !qcc.ref<!oq3.int>
         ```
     }];
 
-  let arguments = (ins StrAttr:$name,
-                       Optional<AnyType>:$designator,
+  let arguments = (ins UnitAttr:$input,
+                       UnitAttr:$output,
+                       StrAttr:$name,
+                       Optional<OQ3_IntLike>:$designator,
                        Optional<AnyType>:$init);
   let results = (outs Res<Qcc_RefType, "the variable's storage", [MemAlloc]>:$result);
   let assemblyFormat = [{
-        $name (` ` `[` $designator^ `:` type($designator) `]`)? (`=` $init^ `:` type($init))? attr-dict `:`
-        qualified(type($result))
+        (`input` $input^)? (`output` $output^)? $name (` ` `[` $designator^ `:` type($designator) `]`)?
+        (`=` $init^ `:` type($init))? attr-dict `:` qualified(type($result))
     }];
   let hasVerifier = 1;
 }
@@ -170,20 +177,101 @@ def OQ3_DeclareOp : OQ3_Op<"declare", [OQ3_WritesProgramStructure, AttrSizedOper
 def OQ3_SubrefOp : OQ3_Op<"subref", [Pure]> {
   let summary = "reference to a part of a variable";
   let description = [{
-        The l-value `c[i]`: a reference to bit `i` of the bit register that `ref` holds. A negative index counts from
-        the end.
+        The l-value `c[i]`, `c[a:b]`, or `c` indexed by a set `{a, b}`: a reference to one or several bits of the
+        variable that `ref` holds, a bit register or a sized integer or angle. An integer index yields a `!oq3.bit`, a
+        range or a set a `!oq3.bits<m>`. A negative index counts from the end. A range or set must be a constant
+        expression that selects at least one bit.
 
         Example:
         ```mlir
         %c0 = oq3.subref %c[%i] : !qcc.ref<!oq3.bits<2>>, !oq3.int -> !qcc.ref<!oq3.bit>
+        %cs = oq3.subref %c[%r] : !qcc.ref<!oq3.bits<4>>, !oq3.range -> !qcc.ref<!oq3.bits<2>>
         ```
     }];
 
   let arguments = (ins Qcc_RefType:$ref, AnyType:$index);
   let results = (outs Qcc_RefType:$result);
   let assemblyFormat = [{
-        $ref `[` $index `]` attr-dict `:` qualified(type($ref)) `,` type($index) `->` qualified(type($result))
+        $ref `[` $index `]` attr-dict `:` qualified(type($ref)) `,` qualified(type($index)) `->`
+        qualified(type($result))
     }];
+  let hasVerifier = 1;
+}
+
+def OQ3_ConstOp : OQ3_Op<"const", [Symbol, IsolatedFromAbove, SingleBlock]> {
+  let summary = "global constant";
+  let description = [{
+        A global `const` declaration. It is a symbol of the module, whose position in the program is marked by an
+        `oq3.defined` in the entry body. The region holds the initializer, the source expression, and yields the
+        value. It sees other global constants through `oq3.get_const`.
+
+        It is a symbol, and not a plain `oq3.constant`, because the spec makes global `const` variables visible inside
+        the bodies of `def`, `gate` and other isolated scopes (scope.rst), which a local SSA value cannot be.
+
+        Example:
+        ```mlir
+        oq3.const @n : si32 {
+          %lit = oq3.constant #oq3.int<2> : !oq3.int
+          %two = oq3.cast %lit implicit : !oq3.int -> si32
+          oq3.yield %two : si32
+        }
+        ```
+    }];
+
+  let arguments = (ins SymbolNameAttr:$sym_name, TypeAttr:$type);
+  let regions = (region SizedRegion<1>:$body);
+  let assemblyFormat = "$sym_name `:` $type attr-dict-with-keyword $body";
+  let hasVerifier = 1;
+  let hasRegionVerifier = 1;
+}
+
+def OQ3_YieldOp : OQ3_Op<"yield", [Terminator, Pure, HasParent<"ConstOp">]> {
+  let summary = "result of a region";
+  let description = [{
+        Terminates the region of an `oq3.const` and yields its value.
+
+        Example:
+        ```mlir
+        oq3.yield %v : si32
+        ```
+    }];
+
+  let arguments = (ins AnyType:$value);
+  let assemblyFormat = "$value attr-dict `:` qualified(type($value))";
+}
+
+def OQ3_GetConstOp : OQ3_Op<"get_const", [Pure, DeclareOpInterfaceMethods<SymbolUserOpInterface>]> {
+  let summary = "use of a global constant";
+  let description = [{
+        The value of the global constant `constant`. Valid everywhere, also in isolated regions.
+
+        Example:
+        ```mlir
+        %n = oq3.get_const @n : si32
+        ```
+    }];
+
+  let arguments = (ins FlatSymbolRefAttr:$constant);
+  let results = (outs AnyType:$result);
+  let assemblyFormat = "$constant attr-dict `:` qualified(type($result))";
+}
+
+def OQ3_CompoundAssignOp : OQ3_Op<"compound_assign"> {
+  let summary = "compound assignment";
+  let description = [{
+        `x op= e;`: reads and writes the variable that `ref` refers to. `kind` is one of `add`, `sub`, `mul`, `div`,
+        `mod`, `pow`, `and`, `or`, `xor`, `shl` and `shr`. The types are those of the binary operator.
+
+        Example:
+        ```mlir
+        oq3.compound_assign add %b, %a : !qcc.ref<si32>, si32
+        ```
+    }];
+
+  let arguments = (ins OQ3_BinaryKindAttr:$kind,
+                       Arg<Qcc_RefType, "the variable to update", [MemRead, MemWrite]>:$ref,
+                       AnyType:$value);
+  let assemblyFormat = "$kind $ref `,` $value attr-dict `:` qualified(type($ref)) `,` qualified(type($value))";
   let hasVerifier = 1;
 }
 
@@ -202,7 +290,7 @@ def OQ3_QubitIndexOp : OQ3_Op<"qubit_index", [Pure]> {
         ```
     }];
 
-  let arguments = (ins OQ3_QRegType:$reg, AnyType:$index);
+  let arguments = (ins OQ3_QRegType:$reg, OQ3_IntLike:$index);
   let results = (outs Qcc_QubitRefType:$result);
   let assemblyFormat = "$reg `[` $index `]` attr-dict `:` qualified(type($reg)) `,` type($index)";
   let hasVerifier = 1;
@@ -215,15 +303,21 @@ def OQ3_QubitIndexOp : OQ3_Op<"qubit_index", [Pure]> {
 def OQ3_ConstantOp : OQ3_Op<"constant", [Pure, AllTypesMatch<["value", "result"]>]> {
   let summary = "literal";
   let description = [{
-        An integer (`#oq3.int`), floating-point (`#oq3.float`), or bitstring (`#oq3.bitstring`) literal. Integer and
-        floating-point literals have the native types `!oq3.int` and `!oq3.float`, a bitstring of `n` bits has type
-        `!oq3.bits<n>`.
+        A literal:
+         - Integer literal attribute: `#oq3.int<42>` producing a value of type `!oq3.int`.
+         - Floating-point literal attribute: `#oq3.float<"1.5e3">` producing a value of type `!oq3.float`.
+         - Bitstring literal attribute: `#oq3.bitstring<"0101">` producing a value of type `!oq3.bits<4>`.
+         - Boolean literal attribute: `true` or `false` producing a value of type `i1`.
+         - Sized `IntegerAttr` producing a value of type `siN` or `uiN`.
+         - Sized `FloatAttr` producing a value of type `fN`.
+         - `#qcc.angle<n, v>` producing a value of type `!qcc.angle<n>`.
 
         Example:
         ```mlir
         %c = oq3.constant #oq3.int<31> : !oq3.int
         %f = oq3.constant #oq3.float<"1.5e3"> : !oq3.float
         %b = oq3.constant #oq3.bitstring<"0101"> : !oq3.bits<4>
+        %t = oq3.constant true
         ```
     }];
 
@@ -252,7 +346,7 @@ def OQ3_MathConstantOp : OQ3_Op<"math_constant", [Pure]> {
 def OQ3_UnaryOp : OQ3_Op<"unary", [Pure, SameOperandsAndResultType]> {
   let summary = "unary operator";
   let description = [{
-        `-x` on integers, floating-point numbers, and angles.
+        Unary operators: Negation, bitwise and logical inversion.
 
         Example:
         ```mlir
@@ -269,14 +363,21 @@ def OQ3_UnaryOp : OQ3_Op<"unary", [Pure, SameOperandsAndResultType]> {
 def OQ3_BinaryOp : OQ3_Op<"binary", [Pure]> {
   let summary = "binary operator";
   let description = [{
-        `+ - * /` on integers, floating-point numbers, and angles. Both operands have the result type, except for
-        scaling an angle by an integer (`angle * int`, `int * angle`, `angle / int`). Division of integers is integer
-        division.
+        The binary operators `+ - * / % ** << >> & | ^ && || == != < <= > >=`.
+        Both operands have the result type, except for
+
+        - comparisons, which yield `i1`, and take two operands of one type,
+        - shifts, whose right operand is an integer,
+        - `**` and `%` on integers, `angle * int`, `int * angle`, `angle / int` (which scale an angle by an integer)
+          and `angle / angle` (which yields an unsigned integer).
+
+        Division of integers is integer division. `&&` and `||` only take `i1`.
 
         Example:
         ```mlir
         %sum = oq3.binary add %a, %b : !oq3.float
         %half = oq3.binary div %theta, %c2 : (!qcc.angle, !oq3.int) -> !qcc.angle
+        %less = oq3.binary lt %a, %b : (!oq3.int, !oq3.int) -> i1
         ```
     }];
 
@@ -291,18 +392,118 @@ def OQ3_BinaryOp : OQ3_Op<"binary", [Pure]> {
 def OQ3_CastOp : OQ3_Op<"cast", [Pure]> {
   let summary = "type conversion";
   let description = [{
-        Converts `input` to the result type.  Supported for now: `!oq3.int` to `!oq3.float` and to `!oq3.bit`, and
-        `!oq3.float` to `!qcc.angle`.
+        Converts `input` to the result type, following the spec's table of allowed casts between `bool`, `int`,
+        `uint`, `float`, `angle` and `bit`. The `implicit` attribute is set for implicit casts, which are inserted
+        by the importer and not printed by the exporter. An implicit cast is one step of an implicit promotion
+        (`int → angle` takes two: `int → float → angle`), or converts one of the integer constants 0 and 1 to `bit`
+        or `bool`.
 
         Example:
         ```mlir
         %f = oq3.cast %i implicit : !oq3.int -> !oq3.float
+        %u = oq3.cast %f : !oq3.float -> ui8
         ```
     }];
 
   let arguments = (ins AnyType:$input, UnitAttr:$implicit);
   let results = (outs AnyType:$result);
   let assemblyFormat = "$input (`implicit` $implicit^)? attr-dict `:` type($input) `->` type($result)";
+  let hasVerifier = 1;
+}
+
+def OQ3_BuiltinCallOp : OQ3_Op<"builtin_call", [Pure]> {
+  let summary = "call of a built-in function";
+  let description = [{
+        A call of one of the spec's built-in functions `arccos`, `arcsin`, `arctan`, `ceiling`, `cos`, `exp`,
+        `floor`, `log`, `mod`, `popcount`, `rotl`, `rotr`, `sin`, `sqrt` and `tan`, or of `pow` in the versions before
+        3.2.
+
+        Example:
+        ```mlir
+        %s = oq3.builtin_call sin(%x : !oq3.float) : !oq3.float
+        %r = oq3.builtin_call rotl(%b, %d : !oq3.bits<8>, !oq3.int) : !oq3.bits<8>
+        ```
+    }];
+
+  let arguments = (ins OQ3_BuiltinFunctionAttr:$function, Variadic<AnyType>:$args);
+  let results = (outs AnyType:$result);
+  let assemblyFormat = "$function `(` $args `:` qualified(type($args)) `)` attr-dict `:` qualified(type($result))";
+  let hasVerifier = 1;
+}
+
+def OQ3_IndexOp : OQ3_Op<"index", [Pure]> {
+  let summary = "index or slice of a value";
+  let description = [{
+        The r-value `v[i]`, `v[a:b]`, or `v` indexed by a set `{a, b}`, of a bit register, a sized integer or a sized
+        angle. An integer index yields a `!oq3.bit`, a range or a set a `!oq3.bits<m>`. A negative index counts from
+        the end. A range or set must be a constant expression that selects at least one bit.
+
+        Example:
+        ```mlir
+        %b = oq3.index %c[%i] : !oq3.bits<4>, !oq3.int -> !oq3.bit
+        %s = oq3.index %c[%r] : !oq3.bits<4>, !oq3.range -> !oq3.bits<2>
+        ```
+    }];
+
+  let arguments = (ins AnyType:$value, AnyType:$index);
+  let results = (outs AnyType:$result);
+  let assemblyFormat = [{
+        $value `[` $index `]` attr-dict `:` qualified(type($value)) `,` qualified(type($index)) `->`
+        qualified(type($result))
+    }];
+  let hasVerifier = 1;
+}
+
+def OQ3_RangeOp : OQ3_Op<"range", [Pure, AttrSizedOperandSegments]> {
+  let summary = "index range";
+  let description = [{
+        The range `start:stop` or `start:step:stop` of an index operation. Each part is optional, and both ends are
+        included. The parts are integers.
+
+        Example:
+        ```mlir
+        %r = oq3.range start %a : !oq3.int stop %b : !oq3.int
+        ```
+    }];
+
+  let arguments = (ins Optional<OQ3_IntLike>:$start, Optional<OQ3_IntLike>:$step, Optional<OQ3_IntLike>:$stop);
+  let results = (outs OQ3_RangeType:$result);
+  let assemblyFormat = [{
+        (`start` $start^ `:` qualified(type($start)))? (`step` $step^ `:` qualified(type($step)))?
+        (`stop` $stop^ `:` qualified(type($stop)))? attr-dict
+    }];
+}
+
+def OQ3_SetOp : OQ3_Op<"set", [Pure]> {
+  let summary = "index set";
+  let description = [{
+        The discrete set `{a, b, c}` of an index operation. The elements are integers.
+
+        Example:
+        ```mlir
+        %s = oq3.set %a, %b : !oq3.int, !oq3.int
+        ```
+    }];
+
+  let arguments = (ins Variadic<OQ3_IntLike>:$elements);
+  let results = (outs OQ3_SetType:$result);
+  let assemblyFormat = "$elements `:` qualified(type($elements)) attr-dict";
+  let hasVerifier = 1;
+}
+
+def OQ3_DiscardOp : OQ3_Op<"discard", [OQ3_WritesProgramStructure]> {
+  let summary = "expression statement";
+  let description = [{
+        An expression whose value is unused, as in `a + b;`. The op keeps the expression alive.
+
+        Example:
+        ```mlir
+        oq3.discard %sum : !oq3.int
+        ```
+    }];
+
+  let arguments = (ins AnyType:$value);
+  let assemblyFormat = "$value attr-dict `:` qualified(type($value))";
   let hasVerifier = 1;
 }
 

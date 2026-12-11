@@ -75,25 +75,6 @@ struct Expr {
 
 } // namespace
 
-/// Returns the OpenQASM spelling of `type`, for diagnostics.
-static std::string describeType(Type type) {
-  auto withSize = [](StringRef base, int64_t size) { return (base + "[" + std::to_string(size) + "]").str(); };
-  return TypeSwitch<Type, std::string>(type)
-      .Case([](QubitRefType) { return "qubit"; })
-      .Case([&](QRegType reg) { return withSize("qubit", reg.getSize()); })
-      .Case([](BitType) { return "bit"; })
-      .Case([&](BitsType bits) { return withSize("bit", bits.getSize()); })
-      .Case([](NativeIntType) { return "int"; })
-      .Case([](NativeFloatType) { return "float"; })
-      .Case([](AngleType) { return "angle"; })
-      .Default([](Type other) {
-        std::string result;
-        llvm::raw_string_ostream os(result);
-        os << other;
-        return result;
-      });
-}
-
 /// Returns the math constant that `name` spells.
 static std::optional<MathConstantKind> lookupMathConstant(StringRef name) {
   return llvm::StringSwitch<std::optional<MathConstantKind>>(name)
@@ -762,7 +743,8 @@ FailureOr<Operation*> Importer::parseBitDeclaration() {
   if (failed(expect(TokenKind::Semicolon, "';'"))) {
     return failure();
   }
-  auto decl = DeclareOp::create(builder, getLoc(loc), RefType::get(type), name->first, designator, init);
+  auto decl = DeclareOp::create(builder, getLoc(loc), RefType::get(type), /*input=*/false, /*output=*/false,
+                                name->first, designator, init);
   declare(name->first, {.kind = Binding::Kind::Variable, .value = decl.getResult(), .loc = getLoc(name->second)});
   return decl.getOperation();
 }
@@ -785,7 +767,8 @@ FailureOr<Operation*> Importer::parseCregDeclaration() {
   }
   mlir::emitWarning(getLoc(loc)) << "'creg' is deprecated; declare '" << name->first << "' with 'bit"
                                  << (designator ? "[n]" : "") << " " << name->first << ";' instead";
-  auto decl = DeclareOp::create(builder, getLoc(loc), RefType::get(type), name->first, designator, Value());
+  auto decl = DeclareOp::create(builder, getLoc(loc), RefType::get(type), /*input=*/false, /*output=*/false,
+                                name->first, designator, Value());
   declare(name->first, {.kind = Binding::Kind::Variable, .value = decl.getResult(), .loc = getLoc(name->second)});
   return decl.getOperation();
 }

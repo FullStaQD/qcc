@@ -22,6 +22,7 @@
 
 #include "llvm/ADT/STLExtras.h" // IWYU pragma: keep
 #include "llvm/ADT/StringSwitch.h"
+#include "llvm/Support/InterleavedRange.h"
 
 #include <cstdint>
 #include <optional>
@@ -74,15 +75,12 @@ static LogicalResult verifyInEntryBody(Operation* op) {
 
 /// Verifies the designator of a declaration against `size`, the size that the declared type holds.
 static LogicalResult verifyDesignator(Operation* op, Value designator, int64_t size) {
-  const Type type = designator.getType();
-  if (!isa<NativeIntType>(type)) {
-    return op->emitOpError() << "designator must be a native integer, got " << type;
-  }
-  const FailureOr<int64_t> value = evaluateConstantInt(designator);
-  if (failed(value)) {
+  if (!isConstExpression(designator)) {
     return op->emitOpError() << "designator must be a constant expression";
   }
-  if (*value != size) {
+  // A designator that the constant evaluator does not support yet is accepted unchecked.
+  const FailureOr<int64_t> value = evaluateConstantInt(designator);
+  if (succeeded(value) && *value != size) {
     return op->emitOpError() << "designator evaluates to " << *value << ", but the type has size " << size;
   }
   return success();
@@ -90,8 +88,8 @@ static LogicalResult verifyDesignator(Operation* op, Value designator, int64_t s
 
 /// Verifies a constant `index` into something of `size` elements: `-size <= index < size`.
 static LogicalResult verifyIndex(Operation* op, Value index, int64_t size) {
-  if (!isa<NativeIntType>(index.getType())) {
-    return op->emitOpError() << "index must be a native integer, got " << index.getType();
+  if (!isIntLike(index.getType())) {
+    return op->emitOpError() << "index must be an integer, got " << index.getType();
   }
   const FailureOr<int64_t> value = evaluateConstantInt(index);
   if (succeeded(value) && (*value < -size || *value >= size)) {
@@ -151,35 +149,167 @@ LogicalResult QubitDeclOp::verify() {
   return verifyDesignator(*this, getDesignator(), *size);
 }
 
+/// Verifies the type of `value[index]`, where `value` has type `valueType`. Returns the type of the selected part: a
+/// `!oq3.bit` for an integer index, a `!oq3.bits<m>` for a range or a set.
+static FailureOr<Type> verifyBitSelection(Operation* op, Type valueType, Value index) {
+  std::optional<int64_t> size;
+  if (auto bits = dyn_cast<BitsType>(valueType)) {
+    size = bits.getSize();
+  } else if (isIntLike(valueType) || isAngleLike(valueType)) {
+    size = getTypeSize(valueType);
+    if (!size) {
+      return op->emitOpError() << "cannot index the bits of " << valueType << ", which has no specified width";
+    }
+  } else {
+    return op->emitOpError() << "cannot index a value of type " << valueType
+                             << ", only a bit register, a sized integer, and a sized angle";
+  }
+
+  MLIRContext* context = op->getContext();
+  if (!isa<RangeType, SetType>(index.getType())) {
+    if (failed(verifyIndex(op, index, *size))) {
+      return failure();
+    }
+    return Type(BitType::get(context));
+  }
+  if (!isConstExpression(index)) {
+    return op->emitOpError() << "the range or set of a slice must be a constant expression";
+  }
+  const FailureOr<SmallVector<int64_t>> positions =
+      evaluateSelection(index, *size, [&](Operation*) { return op->emitOpError() << "cannot evaluate the slice: "; });
+  if (failed(positions)) {
+    return failure();
+  }
+  return Type(BitsType::get(context, static_cast<int64_t>(positions->size())));
+}
+
 LogicalResult DeclareOp::verify() {
   const Type elementType = getType().getElementType();
-  if (!isa<BitType, BitsType>(elementType)) {
+  if (!isScalarType(elementType)) {
     return emitOpError() << "declares a variable of type " << elementType
-                         << ", but only 'bit' and 'bit[n]' variables are supported";
+                         << ", which is not a classical scalar type of OpenQASM";
   }
   if (getInit() && getInit().getType() != elementType) {
     return emitOpError() << "initial value of type " << getInit().getType() << " does not match the variable type "
                          << elementType;
   }
+  if (getInput() && getOutput()) {
+    return emitOpError() << "cannot be both an input and an output";
+  }
+  if (getInput() || getOutput()) {
+    if (!isEntryPoint((*this)->getParentOp())) {
+      return emitOpError() << "an input or output is only valid directly in the entry function ('"
+                           << QccDialect::EntryPointAttrHelper::getNameStr() << "')";
+    }
+    if (getInit()) {
+      return emitOpError() << "an input or output has no initial value";
+    }
+  }
   if (!getDesignator()) {
     return success();
   }
-  auto bits = dyn_cast<BitsType>(elementType);
-  if (!bits) {
-    return emitOpError() << "declares a single bit, so it takes no designator";
+  const std::optional<int64_t> size = getTypeSize(elementType);
+  if (!size) {
+    return emitOpError() << "declares a variable of type " << elementType << ", so it takes no designator";
   }
-  return verifyDesignator(*this, getDesignator(), bits.getSize());
+  return verifyDesignator(*this, getDesignator(), *size);
 }
 
 LogicalResult SubrefOp::verify() {
-  auto bits = dyn_cast<BitsType>(getRef().getType().getElementType());
-  if (!bits) {
-    return emitOpError() << "can only index a bit register, got " << getRef().getType();
+  const FailureOr<Type> selected = verifyBitSelection(*this, getRef().getType().getElementType(), getIndex());
+  if (failed(selected)) {
+    return failure();
   }
-  if (!isa<BitType>(getType().getElementType())) {
-    return emitOpError() << "a bit of a bit register has type '!qcc.ref<!oq3.bit>', got " << getType();
+  const Type expected = RefType::get(*selected);
+  if (getType() != expected) {
+    return emitOpError() << "the selection has type " << expected << ", got " << getType();
   }
-  return verifyIndex(*this, getIndex(), bits.getSize());
+  return success();
+}
+
+LogicalResult IndexOp::verify() {
+  const FailureOr<Type> selected = verifyBitSelection(*this, getValue().getType(), getIndex());
+  if (failed(selected)) {
+    return failure();
+  }
+  if (getType() != *selected) {
+    return emitOpError() << "the selection has type " << *selected << ", got " << getType();
+  }
+  return success();
+}
+
+LogicalResult SetOp::verify() {
+  if (getElements().empty()) {
+    return emitOpError() << "a set has at least one element";
+  }
+  return success();
+}
+
+LogicalResult DiscardOp::verify() { return verifyInEntryBody(*this); }
+
+//===----------------------------------------------------------------------===//
+// Constants
+//===----------------------------------------------------------------------===//
+
+LogicalResult ConstOp::verify() {
+  if (!isScalarType(getType())) {
+    return emitOpError() << "has the type " << getType() << ", which is not a classical scalar type of OpenQASM";
+  }
+  return success();
+}
+
+LogicalResult ConstOp::verifyRegions() {
+  // The block ends in a terminator (checked by the generic verifier), and `oq3.yield` is the only one allowed here.
+  for (Operation& op : getBody().front()) {
+    if (!isa<ConstantOp, MathConstantOp, GetConstOp, UnaryOp, BinaryOp, CastOp, BuiltinCallOp, IndexOp, RangeOp, SetOp,
+             YieldOp>(op)) {
+      return op.emitOpError() << "is not allowed in the initializer of a constant";
+    }
+  }
+  auto yield = cast<YieldOp>(getBody().front().getTerminator());
+  if (yield.getValue().getType() != getType()) {
+    return emitOpError() << "yields a value of type " << yield.getValue().getType() << ", but has the type "
+                         << getType();
+  }
+  return success();
+}
+
+LogicalResult GetConstOp::verifySymbolUses(SymbolTableCollection& symbolTable) {
+  auto constant = symbolTable.lookupNearestSymbolFrom<ConstOp>(*this, getConstantAttr());
+  if (!constant) {
+    return emitOpError() << "refers to '@" << getConstant() << "', which is not a global constant";
+  }
+  if (constant.getType() != getType()) {
+    return emitOpError() << "has the type " << getType() << ", but '@" << getConstant() << "' has the type "
+                         << constant.getType();
+  }
+  return success();
+}
+
+LogicalResult CompoundAssignOp::verify() {
+  switch (getKind()) {
+  case BinaryKind::Add:
+  case BinaryKind::Sub:
+  case BinaryKind::Mul:
+  case BinaryKind::Div:
+  case BinaryKind::Mod:
+  case BinaryKind::Pow:
+  case BinaryKind::And:
+  case BinaryKind::Or:
+  case BinaryKind::Xor:
+  case BinaryKind::Shl:
+  case BinaryKind::Shr:
+    break;
+  default:
+    return emitOpError() << "'" << stringifyBinaryKind(getKind()) << "' is not a compound assignment operator";
+  }
+  const Type elementType = getRef().getType().getElementType();
+  const Type valueType = getValue().getType();
+  if (inferBinaryResultType(getKind(), elementType, valueType) != elementType) {
+    return emitOpError() << "cannot apply '" << stringifyBinaryKind(getKind()) << "' to a variable of type "
+                         << elementType << " and a value of type " << valueType << " and store the result";
+  }
+  return success();
 }
 
 //===----------------------------------------------------------------------===//
@@ -193,18 +323,29 @@ LogicalResult QubitIndexOp::verify() { return verifyIndex(*this, getIndex(), get
 //===----------------------------------------------------------------------===//
 
 LogicalResult ConstantOp::verify() {
-  if (!isa<IntLiteralAttr, FloatLiteralAttr, BitstringAttr>(getValue())) {
-    return emitOpError() << "unsupported literal " << getValue();
+  TypedAttr value = getValue();
+  if (isa<IntLiteralAttr, FloatLiteralAttr, BitstringAttr, AngleAttr>(value)) {
+    return success();
   }
-  return success();
+  if (auto integer = dyn_cast<IntegerAttr>(value)) {
+    if (!isBoolType(integer.getType()) && !isIntLike(integer.getType())) {
+      return emitOpError() << "an integer constant has type 'i1' (bool), 'siN' or 'uiN', got " << integer.getType();
+    }
+    return success();
+  }
+  if (auto real = dyn_cast<FloatAttr>(value)) {
+    if (!isFloatLike(real.getType())) {
+      return emitOpError() << "a floating-point constant has type 'f16', 'f32', 'f64' or 'f128', got "
+                           << real.getType();
+    }
+    return success();
+  }
+  return emitOpError() << "unsupported literal " << value;
 }
 
-/// Whether `type` supports arithmetic.
-static bool isArithmetic(Type type) { return isa<NativeIntType, NativeFloatType, AngleType>(type); }
-
 LogicalResult UnaryOp::verify() {
-  if (!isArithmetic(getType())) {
-    return emitOpError() << "unsupported operand type " << getType();
+  if (!isUnaryOperandSupported(getKind(), getType())) {
+    return emitOpError() << "cannot apply '" << stringifyUnaryKind(getKind()) << "' to " << getType();
   }
   return success();
 }
@@ -212,39 +353,59 @@ LogicalResult UnaryOp::verify() {
 LogicalResult BinaryOp::verify() {
   const Type lhsType = getLhs().getType();
   const Type rhsType = getRhs().getType();
-  const Type resultType = getType();
-
   const BinaryKind kind = getKind();
-  const bool isScaling = kind == BinaryKind::Mul || kind == BinaryKind::Div;
-  if (lhsType == resultType && rhsType == resultType && isArithmetic(resultType)) {
-    if (isa<AngleType>(resultType) && isScaling) {
-      return emitOpError() << "cannot " << (kind == BinaryKind::Mul ? "multiply" : "divide")
-                           << " two angles; scale an angle by an integer instead";
-    }
-    return success();
+  const Type expected = inferBinaryResultType(kind, lhsType, rhsType);
+  if (!expected) {
+    return emitOpError() << "cannot apply '" << stringifyBinaryKind(kind) << "' to " << lhsType << " and " << rhsType;
   }
-
-  // Scaling an angle by an integer.
-  const bool lhsAngle = isa<AngleType>(lhsType);
-  const bool rhsAngle = isa<AngleType>(rhsType);
-  const bool lhsInt = isa<NativeIntType>(lhsType);
-  const bool rhsInt = isa<NativeIntType>(rhsType);
-  if (isa<AngleType>(resultType) && ((kind == BinaryKind::Mul && ((lhsAngle && rhsInt) || (lhsInt && rhsAngle))) ||
-                                     (kind == BinaryKind::Div && lhsAngle && rhsInt))) {
-    return success();
+  if (expected != getType()) {
+    return emitOpError() << "'" << stringifyBinaryKind(kind) << "' of " << lhsType << " and " << rhsType << " has type "
+                         << expected << ", got " << getType();
   }
-
-  return emitOpError() << "unsupported operand types " << lhsType << " and " << rhsType << " with result type "
-                       << resultType << " for '" << stringifyBinaryKind(kind) << "'";
+  return success();
 }
 
 LogicalResult CastOp::verify() {
   const Type from = getInput().getType();
   const Type to = getType();
-  const bool supported = (isa<NativeIntType>(from) && isa<NativeFloatType, BitType>(to)) ||
-                         (isa<NativeFloatType>(from) && isa<AngleType>(to));
-  if (!supported) {
+  if (!isCastSupported(from, to)) {
     return emitOpError() << "unsupported cast from " << from << " to " << to;
+  }
+  // An implicit cast is one step of an implicit promotion, or turns one of the integer constants 0 and 1 into a
+  // `bit` or `bool`. Which value is converted is up to the producer of the cast.
+  const bool isBinaryDigit = isIntLike(from) && (isa<BitType>(to) || isBoolType(to));
+  if (getImplicit() && !isImplicitCastSupported(from, to) && !isBinaryDigit) {
+    return emitOpError() << "the cast from " << from << " to " << to << " is not implicit";
+  }
+  return success();
+}
+
+/// The OpenQASM version of the program that contains `op`, or null if it is in none.
+static VersionAttr getProgramVersion(Operation* op) {
+  auto module = op->getParentOfType<ModuleOp>();
+  if (module == nullptr) {
+    return {};
+  }
+  return module->getAttrOfType<VersionAttr>(OQ3Dialect::VersionAttrHelper::getNameStr());
+}
+
+LogicalResult BuiltinCallOp::verify() {
+  const TypeRange argTypes = getArgs().getTypes();
+  const Type expected = inferBuiltinResultType(getFunction(), argTypes);
+  if (!expected) {
+    return emitOpError() << "'" << stringifyBuiltinFunction(getFunction()) << "' cannot be applied to ("
+                         << llvm::interleaved(argTypes) << ")";
+  }
+  if (expected != getType()) {
+    return emitOpError() << "'" << stringifyBuiltinFunction(getFunction()) << "' has the result type " << expected
+                         << ", got " << getType();
+  }
+  // 3.2 drops the function `pow` in favor of the operator `**`.
+  if (getFunction() == BuiltinFunction::Pow) {
+    const VersionAttr version = getProgramVersion(*this);
+    if (version != nullptr && (version.getMajor() > 3 || (version.getMajor() == 3 && version.getMinor() >= 2))) {
+      return emitOpError() << "'pow' is not a built-in function from OpenQASM 3.2 on; use 'oq3.binary pow'";
+    }
   }
   return success();
 }
