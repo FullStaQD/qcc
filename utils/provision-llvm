@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+# Byte order for the patch glob below, so the patch order does not depend on the locale.
+export LC_ALL=C
+
 LLVM_DIR_DEFAULT=$HOME/external/llvm-project-patched
 
 usage() {
