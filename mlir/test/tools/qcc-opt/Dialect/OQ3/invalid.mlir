@@ -318,6 +318,32 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 // -----
 
+// The constant evaluator takes the width of `!oq3.int` from the data layout: 100 + 100 wraps to -56 in 8 bits.
+module attributes {oq3.version = #oq3.version<3, 1>, dlti.dl_spec = #dlti.dl_spec<!oq3.int = 8>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %hundred = oq3.constant #oq3.int<100> : !oq3.int
+    %size = oq3.binary add %hundred, %hundred : !oq3.int
+    // expected-error @below {{'oq3.qubit_decl' op designator evaluates to -56, but the type has size 200}}
+    %q = oq3.qubit_decl "q" [%size : !oq3.int] : !oq3.qreg<200>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %one = oq3.constant #oq3.int<1> : !oq3.int
+    %zero = oq3.constant #oq3.int<0> : !oq3.int
+    %size = oq3.binary div %one, %zero : !oq3.int
+    // expected-error @below {{'oq3.qubit_decl' op cannot evaluate the designator: division by zero in a constant expression}}
+    %q = oq3.qubit_decl "q" [%size : !oq3.int] : !oq3.qreg<1>
+    return
+  }
+}
+
+// -----
+
 module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
     %one = oq3.constant #oq3.int<1> : !oq3.int

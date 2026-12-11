@@ -23,7 +23,8 @@
 #include "mlir/Interfaces/SideEffectInterfaces.h"
 #include "mlir/Support/LLVM.h"
 
-#include "llvm/ADT/APInt.h" // IWYU pragma: keep
+#include "llvm/ADT/APFloat.h"
+#include "llvm/ADT/APInt.h"
 #include "llvm/ADT/STLFunctionalExtras.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringRef.h"
@@ -160,21 +161,25 @@ bool isImplicitCastSupported(mlir::Type from, mlir::Type to);
 // Constant evaluation
 //===----------------------------------------------------------------------===//
 
-/// The value of a const expression: an `int` or a `float`.
-using ConstantValue = std::variant<int64_t, double>;
+/// The value of a const expression, held as the conversion to `arith` holds it: an `APInt` of the width of its type
+/// for `bool`, `bit`, `bit[n]` and integers, an `APFloat` of the width of its type for floats. The width of a native
+/// type comes from the data layout.
+using ConstantValue = std::variant<llvm::APInt, llvm::APFloat>;
 
 /// Whether `value` is a const expression: built from literals, math constants and global constants by pure
 /// operators, without variables or measurements.
 bool isConstExpression(mlir::Value value);
 
-/// Evaluates the const expression `value` without changing the IR.
+/// Evaluates the const expression `value` without changing the IR, with the semantics it has at run time: integer
+/// arithmetic wraps, and floating-point arithmetic follows IEEE 754 at the width of the type.
 ///
-/// Fails if `value` is not a const expression the evaluator supports, or if its evaluation overflows or divides by
-/// zero.
+/// Fails if `value` is not a const expression, is an angle (which is not evaluated), divides an integer by zero, or
+/// casts a float to an integer that cannot hold it.
 mlir::FailureOr<ConstantValue>
 evaluateConstant(mlir::Value value, llvm::function_ref<mlir::InFlightDiagnostic(mlir::Operation*)> emitError = nullptr);
 
-/// Like `evaluateConstant`, but the value must be an integer.
+/// Like `evaluateConstant`, but the value must be an integer, which is returned as its type's signedness says. Fails
+/// if it does not fit into an `int64_t`.
 mlir::FailureOr<int64_t>
 evaluateConstantInt(mlir::Value value,
                     llvm::function_ref<mlir::InFlightDiagnostic(mlir::Operation*)> emitError = nullptr);

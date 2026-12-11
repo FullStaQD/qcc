@@ -7,18 +7,37 @@
 //
 // ===----------------------------------------------------------------------===//
 
+// The evaluator of const expressions. This is needed:
+//  - by the importer to evaluate `2*3` in the type `int[2*3]`,
+//  - by the verifier to check index bounds,
+//  - by lowering to targets where indices must be integer attributes.
+//
+// Values are held as the conversion to `arith` holds them: `bool`, `bit`, `bit[n]` and integers as an `APInt` of the
+// width of their type, whose arithmetic wraps, and floats as an `APFloat` of the width of their type. The functions
+// that `APFloat` lacks (`**`, `sqrt`, `sin`, ...) are computed in double precision and rounded to the width.
+// Angles are not evaluated.
+
 #include "qcc/Dialect/OQ3/IR/OQ3.h"
 
+#include "mlir/IR/BuiltinAttributes.h"
+#include "mlir/IR/BuiltinTypes.h"
 #include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/Operation.h"
+#include "mlir/IR/SymbolTable.h"
 #include "mlir/IR/Value.h"
+#include "mlir/Interfaces/DataLayoutInterfaces.h"
 
+#include "llvm/ADT/APFloat.h"
+#include "llvm/ADT/APInt.h"
+#include "llvm/ADT/APSInt.h"
 #include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/ScopeExit.h"
 #include "llvm/ADT/SmallVector.h"
-#include "llvm/ADT/Twine.h"
 #include "llvm/ADT/TypeSwitch.h"
 #include "llvm/Support/CheckedArithmetic.h"
+#include "llvm/Support/Error.h"
 
+#include <cmath>
 #include <cstdint>
 #include <numbers>
 #include <optional>
@@ -27,10 +46,156 @@
 using namespace mlir;
 using namespace qcc;
 using namespace qcc::oq3;
+using llvm::APFloat;
+using llvm::APInt;
+
+/// The deepest chain of const expressions that is evaluated.
+static constexpr unsigned maxDepth = 256;
+
+/// The rounding of OpenQASM's floats, and of `arith`.
+static constexpr llvm::RoundingMode roundingMode = llvm::RoundingMode::NearestTiesToEven;
+
+static APFloat convertFloat(APFloat value, const llvm::fltSemantics& semantics) {
+  bool losesInfo = false;
+  value.convert(semantics, roundingMode, &losesInfo);
+  return value;
+}
+
+/// Applies `function` to `x` and `y` in double precision, and rounds the result to the precision of `x`.
+static APFloat applyInDouble(function_ref<double(double, double)> function, const APFloat& x, const APFloat& y) {
+  const auto toDouble = [](const APFloat& value) {
+    return convertFloat(value, APFloat::IEEEdouble()).convertToDouble();
+  };
+  return convertFloat(APFloat(function(toDouble(x), toDouble(y))), x.getSemantics());
+}
+
+static APInt fromBool(bool value) { return APInt(1, value ? 1 : 0); }
+
+/// `base ** exponent`, wrapping. A negative exponent gives the reciprocal truncated toward zero, as `math.ipowi` does.
+/// Returns nullopt for zero to a negative power, a division by zero.
+static std::optional<APInt> power(const APInt& base, const APInt& exponent, bool isSigned) {
+  const unsigned width = base.getBitWidth();
+  if (isSigned && exponent.isNegative()) {
+    if (base.isZero()) {
+      return std::nullopt;
+    }
+    if (base.isAllOnes() && exponent[0]) {
+      return base;
+    }
+    return base.isOne() || base.isAllOnes() ? APInt(width, 1) : APInt::getZero(width);
+  }
+  // Square and multiply, from the highest bit of the exponent.
+  APInt result(width, 1);
+  for (unsigned i = exponent.getActiveBits(); i-- > 0;) {
+    result *= result;
+    if (exponent[i]) {
+      result *= base;
+    }
+  }
+  return result;
+}
+
+/// `a kind b` on integers, signed or unsigned. Both have one width, except for the distance of a shift, which shifts
+/// the bits off the end. Returns nullopt for a division by zero.
+static std::optional<APInt> applyIntBinary(BinaryKind kind, const APInt& a, const APInt& b, bool isSigned) {
+  switch (kind) {
+  case BinaryKind::Add:
+    return a + b;
+  case BinaryKind::Sub:
+    return a - b;
+  case BinaryKind::Mul:
+    return a * b;
+  case BinaryKind::Div:
+  case BinaryKind::Mod:
+    if (b.isZero()) {
+      return std::nullopt;
+    }
+    if (kind == BinaryKind::Div) {
+      return isSigned ? a.sdiv(b) : a.udiv(b);
+    }
+    return isSigned ? a.srem(b) : a.urem(b);
+  case BinaryKind::Pow:
+    return power(a, b, isSigned);
+  case BinaryKind::And:
+  case BinaryKind::LAnd:
+    return a & b;
+  case BinaryKind::Or:
+  case BinaryKind::LOr:
+    return a | b;
+  case BinaryKind::Xor:
+    return a ^ b;
+  case BinaryKind::Shl:
+    return a.shl(b);
+  case BinaryKind::Shr:
+    return isSigned ? a.ashr(b) : a.lshr(b);
+  case BinaryKind::Eq:
+    return fromBool(a == b);
+  case BinaryKind::Ne:
+    return fromBool(a != b);
+  case BinaryKind::Lt:
+    return fromBool(isSigned ? a.slt(b) : a.ult(b));
+  case BinaryKind::Le:
+    return fromBool(isSigned ? a.sle(b) : a.ule(b));
+  case BinaryKind::Gt:
+    return fromBool(isSigned ? a.sgt(b) : a.ugt(b));
+  case BinaryKind::Ge:
+    return fromBool(isSigned ? a.sge(b) : a.uge(b));
+  }
+  llvm_unreachable("unknown binary operator");
+}
+
+/// `a kind b` on floats of one width. Comparisons with a NaN are false, except for `!=`.
+static ConstantValue applyFloatBinary(BinaryKind kind, const APFloat& a, const APFloat& b) {
+  const APFloat::cmpResult order = a.compare(b);
+  switch (kind) {
+  case BinaryKind::Add:
+    return a + b;
+  case BinaryKind::Sub:
+    return a - b;
+  case BinaryKind::Mul:
+    return a * b;
+  case BinaryKind::Div:
+    return a / b;
+  case BinaryKind::Mod: {
+    APFloat remainder = a;
+    remainder.mod(b);
+    return remainder;
+  }
+  case BinaryKind::Pow:
+    return applyInDouble([](double x, double y) { return std::pow(x, y); }, a, b);
+  case BinaryKind::Eq:
+    return fromBool(order == APFloat::cmpEqual);
+  case BinaryKind::Ne:
+    return fromBool(order != APFloat::cmpEqual);
+  case BinaryKind::Lt:
+    return fromBool(order == APFloat::cmpLessThan);
+  case BinaryKind::Le:
+    return fromBool(order == APFloat::cmpLessThan || order == APFloat::cmpEqual);
+  case BinaryKind::Gt:
+    return fromBool(order == APFloat::cmpGreaterThan);
+  case BinaryKind::Ge:
+    return fromBool(order == APFloat::cmpGreaterThan || order == APFloat::cmpEqual);
+  default:
+    llvm_unreachable("not an operator on floats");
+  }
+}
+
+/// `rotl(value, distance)`, or `rotr` unless `left`. The distance counts modulo the width, and
+/// `rotl(a, n) == rotr(a, -n)`.
+static APInt rotate(const APInt& value, APInt distance, bool isSignedDistance, bool left) {
+  if (isSignedDistance && distance.isNegative()) {
+    distance.negate();
+    left = !left;
+  }
+  if (value.getBitWidth() == 0) {
+    return value;
+  }
+  const auto amount = static_cast<unsigned>(distance.urem(value.getBitWidth()));
+  return left ? value.rotl(amount) : value.rotr(amount);
+}
 
 namespace {
 
-/// Evaluates const expressions over `oq3` operations.
 class ConstantEvaluator {
 public:
   explicit ConstantEvaluator(function_ref<InFlightDiagnostic(Operation*)> emitError) : emitError(emitError) {}
@@ -38,26 +203,76 @@ public:
   FailureOr<ConstantValue> evaluate(Value value) {
     Operation* op = value.getDefiningOp();
     if (op == nullptr) {
-      return fail(nullptr, "not a constant expression");
+      return fail(op, "not a constant expression");
+    }
+    if (isAngleLike(value.getType())) {
+      return fail(op, "angles are not evaluated in constant expressions");
+    }
+    if (depth >= maxDepth) {
+      return fail(op, "the constant expression is nested too deeply");
+    }
+    ++depth;
+    const llvm::scope_exit restoreDepth([&] { --depth; });
+
+    SmallVector<ConstantValue> operands;
+    if (isa<UnaryOp, BinaryOp, CastOp, BuiltinCallOp>(op)) {
+      for (Value operand : op->getOperands()) {
+        FailureOr<ConstantValue> result = evaluate(operand);
+        if (failed(result)) {
+          return failure();
+        }
+        operands.push_back(*result);
+      }
     }
     return TypeSwitch<Operation*, FailureOr<ConstantValue>>(op)
         .Case([&](ConstantOp constant) { return evaluateLiteral(constant); })
-        .Case([&](MathConstantOp constant) { return evaluateMathConstant(constant); })
-        .Case([&](UnaryOp unary) { return evaluateUnary(unary); })
-        .Case([&](BinaryOp binary) { return evaluateBinary(binary); })
-        .Case([&](CastOp cast) { return evaluateCast(cast); })
+        .Case([&](MathConstantOp constant) -> FailureOr<ConstantValue> {
+          double result = std::numbers::e;
+          if (constant.getKind() == MathConstantKind::Pi) {
+            result = std::numbers::pi;
+          } else if (constant.getKind() == MathConstantKind::Tau) {
+            result = 2 * std::numbers::pi;
+          }
+          return ConstantValue(convertFloat(APFloat(result), getSemantics(constant.getType(), constant)));
+        })
+        .Case([&](GetConstOp get) { return evaluateGetConst(get); })
+        .Case([&](UnaryOp unary) -> FailureOr<ConstantValue> {
+          if (const auto* real = std::get_if<APFloat>(&operands.front())) {
+            return ConstantValue(llvm::neg(*real));
+          }
+          APInt result = std::get<APInt>(operands.front());
+          if (unary.getKind() == UnaryKind::Neg) {
+            result.negate();
+          } else {
+            result.flipAllBits();
+          }
+          return ConstantValue(result);
+        })
+        .Case([&](BinaryOp binary) {
+          return applyBinary(binary, binary.getKind(), operands[0], operands[1],
+                             isSignedIntLike(binary.getLhs().getType()));
+        })
+        .Case([&](CastOp cast) { return evaluateCast(cast, operands.front()); })
+        .Case([&](BuiltinCallOp call) { return evaluateBuiltinCall(call, operands); })
+        .Case([&](IndexOp index) { return evaluateIndex(index); })
         .Default([&](Operation* other) { return fail(other, "not a constant expression"); });
   }
 
+  /// Evaluates the integer `value` as an `int64_t`, interpreting its bits as its type's signedness says.
   FailureOr<int64_t> evaluateInt(Value value) {
     FailureOr<ConstantValue> result = evaluate(value);
     if (failed(result)) {
       return failure();
     }
-    if (!std::holds_alternative<int64_t>(*result)) {
+    const auto* integer = std::get_if<APInt>(&*result);
+    if (integer == nullptr) {
       return fail(value.getDefiningOp(), "not an integer constant expression");
     }
-    return std::get<int64_t>(*result);
+    const bool isSigned = isSignedIntLike(value.getType());
+    if (isSigned ? integer->getSignificantBits() > 64 : integer->getActiveBits() > 63) {
+      return fail(value.getDefiningOp(), "the value does not fit into 64 bits");
+    }
+    return isSigned ? integer->getSExtValue() : static_cast<int64_t>(integer->getZExtValue());
   }
 
   FailureOr<SmallVector<int64_t>> evaluateSelection(Value index, int64_t size) {
@@ -91,6 +306,38 @@ public:
   }
 
 private:
+  LogicalResult fail(Operation* op, const Twine& message) {
+    if (emitError && (op != nullptr)) {
+      emitError(op) << message;
+    }
+    return failure();
+  }
+
+  /// The width of the `APInt` or `APFloat` that holds a value of `type`. `anchor` locates the data layout, which gives
+  /// the width of the native types.
+  unsigned getWidth(Type type, Operation* anchor) {
+    if (isBoolType(type) || isa<BitType>(type)) {
+      return 1;
+    }
+    if (auto bits = dyn_cast<BitsType>(type)) {
+      return static_cast<unsigned>(bits.getSize());
+    }
+    if (isa<NativeIntType, NativeUIntType, NativeFloatType>(type)) {
+      if (!dataLayout) {
+        dataLayout.emplace(DataLayout::closest(anchor));
+      }
+      return static_cast<unsigned>(dataLayout->getTypeSizeInBits(type).getFixedValue());
+    }
+    return type.getIntOrFloatBitWidth();
+  }
+
+  const llvm::fltSemantics& getSemantics(Type type, Operation* anchor) {
+    if (auto floatType = dyn_cast<FloatType>(type)) {
+      return floatType.getFloatSemantics();
+    }
+    return getFloatTypeOfWidth(type.getContext(), getWidth(type, anchor)).getFloatSemantics();
+  }
+
   FailureOr<SmallVector<int64_t>> evaluateRange(RangeOp range, int64_t size) {
     int64_t step = 1;
     if (range.getStep()) {
@@ -135,136 +382,171 @@ private:
     return positions;
   }
 
-  LogicalResult fail(Operation* op, const Twine& message) {
-    if (emitError && (op != nullptr)) {
-      emitError(op) << message;
-    }
-    return failure();
-  }
-
   FailureOr<ConstantValue> evaluateLiteral(ConstantOp constant) {
-    if (auto literal = dyn_cast<IntLiteralAttr>(constant.getValue())) {
-      const APInt& value = literal.getValue();
-      if (value.getActiveBits() > 63) {
-        return fail(constant, "integer literal is too large for a constant expression");
+    const TypedAttr attribute = constant.getValue();
+    if (auto literal = dyn_cast<IntLiteralAttr>(attribute)) {
+      // A literal is not negative, so it has to fit beside the sign bit of `int`.
+      const unsigned width = getWidth(constant.getType(), constant);
+      if (literal.getValue().getActiveBits() >= width) {
+        return fail(constant, "the integer literal does not fit into the " + Twine(width) + " bits of 'int'");
       }
-      return ConstantValue(static_cast<int64_t>(value.getZExtValue()));
+      return ConstantValue(literal.getValue().zextOrTrunc(width));
     }
-    if (auto literal = dyn_cast<FloatLiteralAttr>(constant.getValue())) {
-      double value = 0.0;
-      if (literal.getText().getAsDouble(value, /*AllowInexact=*/true)) {
-        return fail(constant, "invalid floating-point literal");
+    if (auto literal = dyn_cast<FloatLiteralAttr>(attribute)) {
+      APFloat value(getSemantics(constant.getType(), constant));
+      // The attribute's verifier checked that the text parses.
+      if ((llvm::cantFail(value.convertFromString(literal.getText(), roundingMode)) & APFloat::opOverflow) != 0) {
+        return fail(constant,
+                    "the floating-point literal does not fit into '" + describeType(constant.getType()) + "'");
       }
       return ConstantValue(value);
     }
-    return fail(constant, "not a numeric constant");
+    if (auto literal = dyn_cast<BitstringAttr>(attribute)) {
+      return ConstantValue(literal.getValue());
+    }
+    if (auto literal = dyn_cast<IntegerAttr>(attribute)) {
+      return ConstantValue(literal.getValue());
+    }
+    if (auto literal = dyn_cast<FloatAttr>(attribute)) {
+      return ConstantValue(literal.getValue());
+    }
+    return fail(constant, "not a constant expression");
   }
 
-  static FailureOr<ConstantValue> evaluateMathConstant(MathConstantOp constant) {
-    switch (constant.getKind()) {
-    case MathConstantKind::Pi:
-      return ConstantValue(std::numbers::pi);
-    case MathConstantKind::Tau:
-      return ConstantValue(2 * std::numbers::pi);
-    case MathConstantKind::Euler:
-      return ConstantValue(std::numbers::e);
+  FailureOr<ConstantValue> evaluateGetConst(GetConstOp get) {
+    auto constant = dyn_cast_or_null<ConstOp>(SymbolTable::lookupNearestSymbolFrom(get, get.getConstantAttr()));
+    if (!constant || constant.getBody().empty()) {
+      return fail(get, "refers to no global constant");
     }
-    llvm_unreachable("unknown math constant");
+    auto yield = dyn_cast<YieldOp>(constant.getBody().front().getTerminator());
+    if (!yield) {
+      return fail(get, "refers to a global constant without a value");
+    }
+    return evaluate(yield.getValue());
   }
 
-  static double toDouble(const ConstantValue& value) {
-    return std::visit([](auto number) { return static_cast<double>(number); }, value);
+  /// `lhs kind rhs` on the values of a binary operator or a built-in function. `isSigned` is the signedness of an
+  /// integer `lhs`.
+  FailureOr<ConstantValue> applyBinary(Operation* op, BinaryKind kind, const ConstantValue& lhs,
+                                       const ConstantValue& rhs, bool isSigned) {
+    if (const auto* real = std::get_if<APFloat>(&lhs)) {
+      return applyFloatBinary(kind, *real, std::get<APFloat>(rhs));
+    }
+    std::optional<APInt> result = applyIntBinary(kind, std::get<APInt>(lhs), std::get<APInt>(rhs), isSigned);
+    if (!result) {
+      return fail(op, "division by zero in a constant expression");
+    }
+    return ConstantValue(*result);
   }
 
-  FailureOr<ConstantValue> evaluateUnary(UnaryOp unary) {
-    FailureOr<ConstantValue> operand = evaluate(unary.getOperand());
-    if (failed(operand)) {
-      return failure();
-    }
-    if (unary.getKind() != UnaryKind::Neg) {
-      return fail(unary, "not a numeric constant expression");
-    }
-    if (!std::holds_alternative<int64_t>(*operand)) {
-      return ConstantValue(-std::get<double>(*operand));
-    }
-    const std::optional<int64_t> negated = llvm::checkedSub(int64_t{0}, std::get<int64_t>(*operand));
-    if (!negated) {
-      return fail(unary, "overflow in a constant expression");
-    }
-    return ConstantValue(*negated);
-  }
-
-  FailureOr<ConstantValue> evaluateBinary(BinaryOp binary) {
-    if (!isa<NativeIntType, NativeFloatType>(binary.getType())) {
-      return fail(binary, "not a numeric constant expression");
-    }
-    FailureOr<ConstantValue> lhs = evaluate(binary.getLhs());
-    FailureOr<ConstantValue> rhs = evaluate(binary.getRhs());
-    if (failed(lhs) || failed(rhs)) {
-      return failure();
-    }
-
-    if (std::holds_alternative<int64_t>(*lhs) && std::holds_alternative<int64_t>(*rhs)) {
-      const int64_t a = std::get<int64_t>(*lhs);
-      const int64_t b = std::get<int64_t>(*rhs);
-      std::optional<int64_t> result;
-      switch (binary.getKind()) {
-      case BinaryKind::Add:
-        result = llvm::checkedAdd(a, b);
-        break;
-      case BinaryKind::Sub:
-        result = llvm::checkedSub(a, b);
-        break;
-      case BinaryKind::Mul:
-        result = llvm::checkedMul(a, b);
-        break;
-      case BinaryKind::Div:
-        if (b == 0) {
-          return fail(binary, "division by zero in a constant expression");
-        }
-        if (a == INT64_MIN && b == -1) {
-          break;
-        }
-        result = a / b;
-        break;
-      default:
-        return fail(binary, "operator is not supported in a constant expression");
+  FailureOr<ConstantValue> evaluateCast(CastOp cast, const ConstantValue& input) {
+    const Type to = cast.getType();
+    if (const auto* real = std::get_if<APFloat>(&input)) {
+      if (isFloatLike(to)) {
+        return ConstantValue(convertFloat(*real, getSemantics(to, cast)));
       }
-      if (!result) {
-        return fail(binary, "overflow in a constant expression");
+      if (isBoolType(to)) {
+        return ConstantValue(fromBool(!real->isZero()));
       }
-      return ConstantValue(*result);
+      // To an integer, discarding the fraction.
+      llvm::APSInt result(getWidth(to, cast), /*isUnsigned=*/!isSignedIntLike(to));
+      bool isExact = false;
+      if ((real->convertToInteger(result, llvm::RoundingMode::TowardZero, &isExact) & APFloat::opInvalidOp) != 0) {
+        return fail(cast, "the value does not fit into '" + describeType(to) + "'");
+      }
+      // NOLINTNEXTLINE(cppcoreguidelines-slicing): the signedness that `APSInt` adds is the type's.
+      return ConstantValue(APInt(result));
     }
-
-    // Operands of a float operation are floats (the importer casts them).
-    const double a = toDouble(*lhs);
-    const double b = toDouble(*rhs);
-    switch (binary.getKind()) {
-    case BinaryKind::Add:
-      return ConstantValue(a + b);
-    case BinaryKind::Sub:
-      return ConstantValue(a - b);
-    case BinaryKind::Mul:
-      return ConstantValue(a * b);
-    case BinaryKind::Div:
-      return ConstantValue(a / b);
-    default:
-      return fail(binary, "operator is not supported in a constant expression");
+    const auto& value = std::get<APInt>(input);
+    const bool isSigned = isSignedIntLike(cast.getInput().getType());
+    if (isFloatLike(to)) {
+      APFloat result(getSemantics(to, cast));
+      result.convertFromAPInt(value, isSigned, roundingMode);
+      return ConstantValue(result);
     }
+    if (isBoolType(to) || isa<BitType>(to)) {
+      return ConstantValue(fromBool(!value.isZero()));
+    }
+    // Between integers and bit registers: the bits are extended as the signedness of the source says (a bit register
+    // with zeros), or truncated.
+    const unsigned width = getWidth(to, cast);
+    return ConstantValue(isSigned && !isa<BitsType>(to) ? value.sextOrTrunc(width) : value.zextOrTrunc(width));
   }
 
-  FailureOr<ConstantValue> evaluateCast(CastOp cast) {
-    FailureOr<ConstantValue> input = evaluate(cast.getInput());
-    if (failed(input)) {
+  FailureOr<ConstantValue> evaluateBuiltinCall(BuiltinCallOp call, ArrayRef<ConstantValue> args) {
+    const bool isSigned = isSignedIntLike(call.getArgs().front().getType());
+    double (*function)(double) = nullptr;
+    switch (call.getFunction()) {
+    case BuiltinFunction::Mod:
+      return applyBinary(call, BinaryKind::Mod, args[0], args[1], isSigned);
+    case BuiltinFunction::Pow:
+      return applyBinary(call, BinaryKind::Pow, args[0], args[1], isSigned);
+    case BuiltinFunction::Popcount:
+      return ConstantValue(APInt(getWidth(call.getType(), call), std::get<APInt>(args[0]).popcount()));
+    case BuiltinFunction::Rotl:
+    case BuiltinFunction::Rotr:
+      return ConstantValue(rotate(std::get<APInt>(args[0]), std::get<APInt>(args[1]),
+                                  isSignedIntLike(call.getArgs()[1].getType()),
+                                  call.getFunction() == BuiltinFunction::Rotl));
+    case BuiltinFunction::Ceiling:
+    case BuiltinFunction::Floor: {
+      APFloat result = std::get<APFloat>(args[0]);
+      result.roundToIntegral(call.getFunction() == BuiltinFunction::Ceiling ? llvm::RoundingMode::TowardPositive
+                                                                            : llvm::RoundingMode::TowardNegative);
+      return ConstantValue(result);
+    }
+    case BuiltinFunction::Arccos:
+      function = std::acos;
+      break;
+    case BuiltinFunction::Arcsin:
+      function = std::asin;
+      break;
+    case BuiltinFunction::Arctan:
+      function = std::atan;
+      break;
+    case BuiltinFunction::Cos:
+      function = std::cos;
+      break;
+    case BuiltinFunction::Exp:
+      function = std::exp;
+      break;
+    case BuiltinFunction::Log:
+      function = std::log;
+      break;
+    case BuiltinFunction::Sin:
+      function = std::sin;
+      break;
+    case BuiltinFunction::Sqrt:
+      function = std::sqrt;
+      break;
+    case BuiltinFunction::Tan:
+      function = std::tan;
+      break;
+    }
+    const auto& x = std::get<APFloat>(args[0]);
+    return ConstantValue(applyInDouble([&](double value, double) { return function(value); }, x, x));
+  }
+
+  FailureOr<ConstantValue> evaluateIndex(IndexOp index) {
+    FailureOr<ConstantValue> value = evaluate(index.getValue());
+    if (failed(value)) {
       return failure();
     }
-    if (isa<NativeFloatType>(cast.getType()) && std::holds_alternative<int64_t>(*input)) {
-      return ConstantValue(static_cast<double>(std::get<int64_t>(*input)));
+    const auto& bits = std::get<APInt>(*value);
+    FailureOr<SmallVector<int64_t>> positions = evaluateSelection(index.getIndex(), bits.getBitWidth());
+    if (failed(positions)) {
+      return failure();
     }
-    return fail(cast, "not a numeric constant expression");
+    APInt result(static_cast<unsigned>(positions->size()), 0);
+    for (auto [i, position] : llvm::enumerate(*positions)) {
+      result.setBitVal(static_cast<unsigned>(i), bits[static_cast<unsigned>(position)]);
+    }
+    return ConstantValue(result);
   }
 
   function_ref<InFlightDiagnostic(Operation*)> emitError;
+  unsigned depth = 0;
+  std::optional<DataLayout> dataLayout;
 };
 
 } // namespace
@@ -289,17 +571,7 @@ FailureOr<ConstantValue> qcc::oq3::evaluateConstant(Value value,
 }
 
 FailureOr<int64_t> qcc::oq3::evaluateConstantInt(Value value, function_ref<InFlightDiagnostic(Operation*)> emitError) {
-  FailureOr<ConstantValue> result = evaluateConstant(value, emitError);
-  if (failed(result)) {
-    return failure();
-  }
-  if (!std::holds_alternative<int64_t>(*result)) {
-    if (emitError && (value.getDefiningOp() != nullptr)) {
-      emitError(value.getDefiningOp()) << "not an integer constant expression";
-    }
-    return failure();
-  }
-  return std::get<int64_t>(*result);
+  return ConstantEvaluator(emitError).evaluateInt(value);
 }
 
 FailureOr<SmallVector<int64_t>> qcc::oq3::evaluateSelection(Value index, int64_t size,
