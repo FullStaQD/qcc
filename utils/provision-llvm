@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+# Byte order for the patch glob below, so the patch order does not depend on the locale.
+export LC_ALL=C
+
 LLVM_DIR_DEFAULT=$HOME/external/llvm-project-patched
 
 usage() {
@@ -13,6 +16,9 @@ Clone llvm-project at the pinned base revision and apply all patches.
 If the repo already exists at the given path cloning will be skipped. Local changes will be
 overwritten. If patches are updated just re-run this script it will abandon the old patches and
 apply the new ones.
+
+Also copies our CMake presets to LLVM_DIR/.qcc/llvm-cmake-presets.json (.qcc/ is a self-ignoring directory,
+recreated on every run). Use it with cmake's --presets-file or include it from your personal llvm/CMakeUserPresets.json.
 
 Arguments:
   LLVM_DIR   Directory to clone llvm-project into.
@@ -51,3 +57,26 @@ LLVM_QISA_PATCHES=("$LLVM_3RD"/patches/qisa/*.patch)
 for p in "${LLVM_QISA_PATCHES[@]}"; do
   git am --whitespace=nowarn "$p"
 done
+
+# In case upstream or one of our patches ever adds .qcc/:
+if [[ -n "$(git ls-files -- .qcc)" ]]; then
+  echo "${0##*/}: .qcc is under version control in $LLVM_DIR, refusing to replace it." >&2
+  exit 1
+fi
+
+# (Re-) create our self-ignoring directory:
+rm -rf .qcc
+mkdir .qcc
+cp "$LLVM_3RD/llvm-cmake-presets.json" .qcc/
+echo '*' >.qcc/.gitignore
+cat >.qcc/README.md <<'EOF'
+# .qcc
+
+Created by qcc's `utils/provision-llvm`, which deletes and recreates this directory on every run.
+Don't edit the files here: put your own settings into `llvm/CMakeUserPresets.json` instead.
+
+- `llvm-cmake-presets.json`: qcc's CMake presets for this LLVM checkout.
+- `.gitignore`: keeps this directory out of git.
+
+See `third-party/llvm/README.md` in qcc: <https://github.com/FullStaQD/qcc>.
+EOF
