@@ -9,15 +9,15 @@ usage() {
   cat <<EOF
 Usage: ${0##*/}
 
-Print the input hash of the LLVM build: a SHA-256 over the files that define it, both their paths and contents. A
-prebuilt LLVM records the input hash it was built from. If the hash of a checkout differs, the LLVM inputs changed
-since.
+Print the input hash of our LLVM build. In the repo root, this command prints the same hash
+(on macOS use shasum -a 256 instead):
 
-The hash is the SHA-256 of what sha256sum prints for these files, in this order, run in the repo root:
+  sha256sum third-party/llvm/base.rev \\
+            third-party/llvm/llvm-cmake-presets.json \\
+            third-party/llvm/patches/qisa/*.patch | sha256sum
 
-  third-party/llvm/base.rev
-  third-party/llvm/llvm-cmake-presets.json
-  third-party/llvm/patches/qisa/*.patch   (sorted by name in byte order)
+Prebuilt LLVM releases record the input hash they were built from. If the hash of this checkout
+differs, its LLVM inputs have changed since.
 
 Options:
   -h, --help   Show this message.
