@@ -1,2 +1,2 @@
-add_qcc_unittest(QCCOQ3DialectTests TypeRulesTest.cpp)
+add_qcc_unittest(QCCOQ3DialectTests ConstantEvaluatorTest.cpp TypeRulesTest.cpp)
 target_link_libraries(QCCOQ3DialectTests PRIVATE QCCOQ3Dialect QCCQccDialect MLIRParser MLIRFuncDialect MLIRDLTIDialect)

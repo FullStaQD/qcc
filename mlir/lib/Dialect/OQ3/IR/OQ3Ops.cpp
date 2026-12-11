@@ -78,9 +78,12 @@ static LogicalResult verifyDesignator(Operation* op, Value designator, int64_t s
   if (!isConstExpression(designator)) {
     return op->emitOpError() << "designator must be a constant expression";
   }
-  // A designator that the constant evaluator does not support yet is accepted unchecked.
-  const FailureOr<int64_t> value = evaluateConstantInt(designator);
-  if (succeeded(value) && *value != size) {
+  const FailureOr<int64_t> value = evaluateConstantInt(
+      designator, [&](Operation*) { return op->emitOpError() << "cannot evaluate the designator: "; });
+  if (failed(value)) {
+    return failure();
+  }
+  if (*value != size) {
     return op->emitOpError() << "designator evaluates to " << *value << ", but the type has size " << size;
   }
   return success();
