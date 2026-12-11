@@ -53,9 +53,8 @@ cmake -S llvm --preset my-llvm
 cmake --build build/my-llvm # takes a while
 ```
 
-Finally make sure to use this build when building `qcc` (set `LLVM_DIR` and `MLIR_DIR` appropriately). If you use the
-install instead of the build tree, `LLVM_INSTALL_UTILS` and `LLVM_INSTALL_GTEST` make sure it contains the tools like
-`FileCheck` and the gtest library that `qcc`'s tests need.
+Finally point `qcc` at this build (`LLVM_DIR` and `MLIR_DIR`). An install works too: the presets also install the test
+tools like `FileCheck` and the gtest library, which `qcc`'s tests need.
 
 ## Developing QISA backends
 
