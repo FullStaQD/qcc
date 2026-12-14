@@ -1,4 +1,4 @@
-// RUN: qcc-opt %s --oq3-auto-output --split-input-file --verify-diagnostics | FileCheck %s
+// RUN: qcc-opt %s --oq3-auto-output --split-input-file | FileCheck %s
 
 // A variable of the entry function becomes an output.
 
@@ -63,24 +63,6 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 // CHECK:      oq3.declare output "b" : !qcc.ref<!oq3.bit>
 // CHECK-NEXT: oq3.declare output "a" : !qcc.ref<!oq3.bit>
 // CHECK-NEXT: oq3.declare output "c" : !qcc.ref<!oq3.bit>
-// CHECK-NEXT: return
-
-// -----
-
-// Even when the program already declares outputs, every other variable still becomes an output.
-
-// CHECK-LABEL: func.func @mixed
-module attributes {oq3.version = #oq3.version<3, 1>} {
-  // expected-warning @below {{already declares outputs}}
-  func.func @mixed() attributes {qcc.entry_point} {
-    %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
-    // expected-note @below {{output 'o' is declared here}}
-    %o = oq3.declare output "o" : !qcc.ref<!oq3.bit>
-    return
-  }
-}
-// CHECK:      oq3.declare output "c" : !qcc.ref<!oq3.bit>
-// CHECK-NEXT: oq3.declare output "o" : !qcc.ref<!oq3.bit>
 // CHECK-NEXT: return
 
 // -----

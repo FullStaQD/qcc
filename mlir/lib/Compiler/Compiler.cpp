@@ -12,6 +12,7 @@
 #include "qcc/Conversion/AffineRaise/AffineRaise.h"
 #include "qcc/Conversion/JaspToQRef/JaspToQRef.h"
 #include "qcc/Conversion/OQ3ToQRef/OQ3ToQRef.h"
+#include "qcc/Dialect/OQ3/Transforms/Passes.h"
 #include "qcc/Dialect/QRef/Transforms/Passes.h"
 #include "qcc/Dialect/Qcc/Transforms/Passes.h"
 #include "qcc/QuantumDevice/QuantumDeviceRegistry.h"
@@ -144,6 +145,8 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
 }
 
 static void addLoweringOpenQasm(mlir::PassManager& pm) {
+  // A program without `output` declarations returns all of its variables as output.
+  pm.addPass(qcc::oq3::createOQ3AutoOutput());
   // The conversion records the program's `output` variables.
   pm.addPass(qcc::createConvertOQ3ToQRef());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());

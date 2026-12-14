@@ -29,20 +29,16 @@ using namespace mlir;
 using namespace qcc;
 using namespace qcc::oq3;
 
-/// Turns every declaration directly in `entry` into an output. An initial value becomes a store after the declaration.
+/// Turns every declaration directly in `entry` into an output, unless the program already declares outputs.
+/// An initial value becomes a store after the declaration.
 static void makeOutputs(FunctionOpInterface entry) {
   SmallVector<DeclareOp> declarations;
-  SmallVector<DeclareOp> outputs;
   for (Block& block : entry.getFunctionBody()) {
     for (auto declare : block.getOps<DeclareOp>()) {
-      (declare.getOutput() ? outputs : declarations).push_back(declare);
-    }
-  }
-  if (!outputs.empty()) {
-    InFlightDiagnostic diag = entry.emitWarning()
-                              << "automatic output generation is enabled, but the program already declares outputs";
-    for (DeclareOp output : outputs) {
-      diag.attachNote(output.getLoc()) << "output '" << output.getName() << "' is declared here";
+      if (declare.getOutput()) {
+        return;
+      }
+      declarations.push_back(declare);
     }
   }
 

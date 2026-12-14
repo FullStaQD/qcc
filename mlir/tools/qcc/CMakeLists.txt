@@ -13,7 +13,6 @@ set(LIBS
     # QCC
     QCCCompiler
     QCCOQ3Import
-    QCCOQ3Transforms
     QCCQccDialect
     QCCQuantumDevice
     QCCRegisterAllDialects

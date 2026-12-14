@@ -1,8 +1,9 @@
-// RUN: qcc %s --oq3-auto-output --target=none --compile-to=mlir | FileCheck %s --check-prefix=CHECK-MLIR
-// RUN: qcc %s --oq3-auto-output -o %t.ll
+// RUN: qcc %s --target=none --compile-to=mlir | FileCheck %s --check-prefix=CHECK-MLIR
+// RUN: qcc %s -o %t.ll
 // RUN: qir-runner --file %t.ll -s 5 | FileCheck %s --check-prefix=CHECK-QIR-SIM
 
-// TODO: Declare `output bit[2] c;` and drop `--oq3-auto-output` once the importer parses outputs.
+// Without `output` declarations, all variables are outputs.
+// TODO: Declare `output bit[2] c;`
 
 OPENQASM 3.0;
 include "stdgates.inc";

@@ -23,6 +23,7 @@ add_mlir_library(
   QCCAffineRaise
   QCCJaspToQRef
   QCCOQ3ToQRef
+  QCCOQ3Transforms
   QCCQccTransforms
   QCCQRefTransforms
   QCCQuantumDevice

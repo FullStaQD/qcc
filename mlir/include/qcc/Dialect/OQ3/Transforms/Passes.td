@@ -13,11 +13,14 @@
 include "mlir/Pass/PassBase.td"
 
 def OQ3AutoOutput : Pass<"oq3-auto-output", "mlir::ModuleOp"> {
-  let summary = "Turns every classical variable of the program into an output.";
+  let summary = "Turns every classical variable into an output if the program declares none.";
   let description = [{
-      Marks every `oq3.declare` of the entry function as `output`, so that the final values of all classical
-      variables are recorded, in the order of their declarations. An output has no initial value, so the initial
-      value of a variable is stored right after its declaration instead:
+      Implements the implicit outputs of OpenQASM 3: a program without any `output` declaration returns all of its
+      declared variables as output.
+
+      If the entry function declares no output, the pass marks every `oq3.declare` of the entry function as `output`,
+      so that the final values of all classical variables are recorded, in the order of their declarations. An output
+      has no initial value, so initialization is split off:
 
       ```mlir
       %c = oq3.declare "c" = %bits : !oq3.bits<2> : !qcc.ref<!oq3.bits<2>>
@@ -30,8 +33,7 @@ def OQ3AutoOutput : Pass<"oq3-auto-output", "mlir::ModuleOp"> {
       qcc.ref.store %bits, %c : !qcc.ref<!oq3.bits<2>>
       ```
 
-      This is meant for programs that declare no outputs, as a best-effort means to capture intent.
-      If the program already declares some, the pass warns, and still turns every variable into an output.
+      If the program declares some outputs, only those are returned, and the pass changes nothing.
   }];
 
   let dependentDialects = ["qcc::QccDialect"];
