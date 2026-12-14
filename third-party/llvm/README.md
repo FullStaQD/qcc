@@ -21,38 +21,40 @@ cd <repo-root>
 ./utils/provision-llvm /path/where/to/put/llvm-project-patched
 ```
 
-Now build LLVM like so:
+We provide a recommended LLVM build configuration in `llvm-cmake-presets.json` which is also used by CI.
+`provision-llvm` copies it to the self-ignoring directory `.qcc/` in the LLVM checkout. With CMake 4.4 or newer you can
+use it directly:
 
 ```shell
-cd /path/to/llvm-patched
-
-# Configure. Note that HiSEP-Q is a subtarget of RISCV.
-# TODO: remove -DLLVM_ENABLE_RTTI=ON, not needed anymore.
-cmake -G Ninja -S llvm -B build/dev \
-  -DLLVM_ENABLE_RTTI=ON \
-  -DCMAKE_INSTALL_PREFIX="$INSTALL_DIR" \
-  -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
-  -DCMAKE_C_COMPILER=clang \
-  -DCMAKE_CXX_COMPILER=clang++ \
-  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-  -DLLVM_BUILD_EXAMPLES=OFF \
-  -DLLVM_ENABLE_LLD=ON \
-  -DLLVM_ENABLE_PROJECTS="mlir;llvm;clang;clang-tools-extra" \
-  -DLLVM_ENABLE_ASSERTIONS=ON \
-  -DLLVM_INSTALL_UTILS=ON \
-  -DLLVM_INSTALL_GTEST=ON \
-  -DLLVM_OPTIMIZED_TABLEGEN=ON \
-  -DLLVM_TARGETS_TO_BUILD="Native;RISCV" \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo
-
-# Build. Takes a while.
-cmake --build build/dev
+cd /path/to/llvm-project-patched
+cmake --presets-file .qcc/llvm-cmake-presets.json --preset qcc-llvm-assertions -S llvm
+cmake --build build/qcc-llvm-assertions
 ```
 
-Finally make sure to use this build when building `qcc` (set `LLVM_DIR` and
-`MLIR_DIR` appropriately). If you use the install instead of the build tree,
-`LLVM_INSTALL_GTEST` makes sure it contains the gtest library that `qcc`'s unit
-tests need.
+Otherwise, or if you need more control, include it from your own `llvm/CMakeUserPresets.json` and inherit from it:
+
+```json
+{
+  "version": 6,
+  "include": ["../.qcc/llvm-cmake-presets.json"],
+  "configurePresets": [
+    {
+      "name": "my-llvm",
+      "inherits": "qcc-llvm-assertions",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    }
+  ]
+}
+```
+
+```shell
+cd /path/to/llvm-project-patched
+cmake -S llvm --preset my-llvm
+cmake --build build/my-llvm # takes a while
+```
+
+Finally point `qcc` at this build (`LLVM_DIR` and `MLIR_DIR`). An install works too: the presets also install the test
+tools like `FileCheck` and the gtest library, which `qcc`'s tests need.
 
 ## Developing QISA backends
 

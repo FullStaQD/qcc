@@ -1,0 +1,42 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "qcc-llvm-base",
+      "hidden": true,
+      "description": "Shared settings of the LLVM builds for qcc",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "15.0",
+        "LLVM_ENABLE_PROJECTS": "mlir",
+        "LLVM_TARGETS_TO_BUILD": "RISCV",
+        "LLVM_INSTALL_UTILS": "ON",
+        "LLVM_INSTALL_GTEST": "ON",
+        "LLVM_ENABLE_LIBXML2": "OFF",
+        "LLVM_ENABLE_ZLIB": "OFF",
+        "LLVM_ENABLE_ZSTD": "OFF",
+        "PACKAGE_VENDOR": "qcc"
+      }
+    },
+    {
+      "name": "qcc-llvm-assertions",
+      "inherits": "qcc-llvm-base",
+      "displayName": "LLVM for qcc, with assertions",
+      "description": "Release build with assertions, e.g. for qcc development and CI",
+      "cacheVariables": {
+        "LLVM_ENABLE_ASSERTIONS": "ON"
+      }
+    },
+    {
+      "name": "qcc-llvm-release",
+      "inherits": "qcc-llvm-base",
+      "displayName": "LLVM for qcc, without assertions",
+      "description": "Release build without assertions, e.g. for qcc releases",
+      "cacheVariables": {
+        "LLVM_ENABLE_ASSERTIONS": "OFF"
+      }
+    }
+  ]
+}
