@@ -149,8 +149,8 @@ static void addLoweringOpenQasm(mlir::PassManager& pm) {
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
 
   // Virtual qubits (`qubit q;`) become `qcc.alloc`s. Replace them by static qubits.
-  // TODO: An operation on a whole register (e.g. `h q;`) becomes an `scf.parallel` over its qubits. Nothing unrolls it
-  // yet, so the targets reject such a register.
+  // TODO: An operation on a whole register (e.g. `h q;`) becomes an `scf.parallel` over its qubits.
+  // This is not unrolled yet.
   pm.addPass(qcc::createQRefAssignQubits());
 
   // Classical variables are `memref.alloca`s, and an element of a register is accessed through a `memref.subview`.
