@@ -22,6 +22,7 @@ target_link_libraries(
           MLIRFuncToLLVM
           MLIRVectorToLLVMPass
           QCCMagicTransforms
+          QCCOQ3Transforms
           QCCQCircTransforms
           QCCQRefTransforms
           QCCQVecTransforms

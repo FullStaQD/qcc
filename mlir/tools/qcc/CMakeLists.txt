@@ -12,6 +12,7 @@ set(LIBS
     MLIRTargetLLVMIRExport
     # QCC
     QCCCompiler
+    QCCOQ3Import
     QCCQccDialect
     QCCQuantumDevice
     QCCRegisterAllDialects

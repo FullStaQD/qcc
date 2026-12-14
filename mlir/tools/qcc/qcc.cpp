@@ -10,6 +10,7 @@
 #include "qcc/Dialect/Qcc/IR/Qcc.h"
 
 #include "qcc/Compiler/Compiler.h"
+#include "qcc/Dialect/OQ3/Import/Import.h"
 #include "qcc/QuantumDevice/QuantumDeviceRegistry.h"
 #include "qcc/RegisterAllDialects.h"
 #include "qcc/Support/Version.h"
@@ -37,6 +38,7 @@
 #include "llvm/IR/Module.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/ErrorHandling.h"
+#include "llvm/Support/Path.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/SystemUtils.h"
 #include "llvm/Support/ToolOutputFile.h"
@@ -91,6 +93,13 @@ int main(int argc, char** argv) {
   const cl::opt<std::string> inputFilename(cl::Positional, cl::desc("Input-file"), cl::cat(qccCategory));
   const cl::opt<std::string> outputFilename("o", cl::desc("Output-file"), cl::value_desc("filename"), cl::init("-"),
                                             cl::cat(qccCategory));
+  const cl::opt<qcc::Frontend> frontendOption(
+      "frontend", cl::desc("Language of the input file. Default: openqasm for '.qasm' files, qrisp/jasp otherwise"),
+      cl::values(clEnumValN(qcc::Frontend::Qrisp, "qrisp", "MLIR exported by Qrisp (JASP)"),
+                 clEnumValN(qcc::Frontend::OpenQasm, "openqasm", "OpenQASM 3")),
+      cl::cat(qccCategory));
+  const cl::list<std::string> includeDirs("I", cl::desc("Directory to search for OpenQASM include files"),
+                                          cl::value_desc("directory"), cl::Prefix, cl::cat(qccCategory));
   const cl::opt<std::string> targetOption(
       "target",
       cl::desc("Target backend to compile for (see --list-targets). Default: qir, or none with a quantum device"),
@@ -145,6 +154,18 @@ int main(int argc, char** argv) {
 
   if (inputFilename.empty()) {
     llvm::errs() << "error: no input file specified\n";
+    return 1;
+  }
+
+  qcc::Frontend frontend = qcc::Frontend::Qrisp;
+  if (frontendOption.getNumOccurrences() > 0) {
+    frontend = frontendOption;
+  } else if (llvm::sys::path::extension(inputFilename) == ".qasm") {
+    frontend = qcc::Frontend::OpenQasm;
+  }
+
+  if (frontend != qcc::Frontend::OpenQasm && includeDirs.getNumOccurrences() > 0) {
+    llvm::errs() << "error: -I requires an OpenQASM input (see --frontend)\n";
     return 1;
   }
 
@@ -240,7 +261,18 @@ int main(int argc, char** argv) {
   // Enable nice diagnostic printing for parser and pass errors
   const mlir::SourceMgrDiagnosticHandler diagnosticHandler(sourceMgr, &context);
 
-  mlir::OwningOpRef<mlir::ModuleOp> module = mlir::parseSourceFile<mlir::ModuleOp>(sourceMgr, &context);
+  mlir::OwningOpRef<mlir::ModuleOp> module;
+  switch (frontend) {
+  case qcc::Frontend::Qrisp:
+    module = mlir::parseSourceFile<mlir::ModuleOp>(sourceMgr, &context);
+    break;
+  case qcc::Frontend::OpenQasm: {
+    qcc::oq3::ImportOptions importOptions;
+    importOptions.includeDirs.assign(includeDirs.begin(), includeDirs.end());
+    module = qcc::oq3::importOpenQASM(sourceMgr, &context, importOptions);
+    break;
+  }
+  }
   if (!module) {
     return 1;
   }
@@ -259,7 +291,8 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  if (mlir::failed(qcc::buildPipeline(pm, target, *features, numQubitControlLines, quantumDevice, deviceDescription))) {
+  if (mlir::failed(qcc::buildPipeline(pm, frontend, target, *features, numQubitControlLines, quantumDevice,
+                                      deviceDescription))) {
     return 1;
   }
 

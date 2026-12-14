@@ -106,3 +106,22 @@ func.func @unsupported_gates() attributes {qcc.entry_point} {
   oq3.gate_call @cswap [%a, %b, %c : !qcc.qubit_ref, !qcc.qubit_ref, !qcc.qubit_ref]
   return
 }
+
+
+// -----
+
+// expected-warning @below {{the program declares no outputs, so it records nothing}}
+func.func @no_outputs() attributes {qcc.entry_point} {
+  %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
+  return
+}
+
+// -----
+
+func.func @output_with_blocks() attributes {qcc.entry_point} {
+  // expected-error @below {{an output of an entry function with more than one block cannot be converted to 'qref'}}
+  %c = oq3.declare output "c" : !qcc.ref<!oq3.bit>
+  cf.br ^bb1
+^bb1:
+  return
+}

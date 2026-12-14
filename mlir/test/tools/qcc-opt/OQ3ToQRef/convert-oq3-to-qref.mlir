@@ -384,3 +384,35 @@ func.func @casts() {
 // CHECK-NEXT:    %[[IS_NEG:.*]] = arith.cmpf olt, %[[REM]], %[[ZERO]] : f64
 // CHECK-NEXT:    %[[SHIFTED:.*]] = arith.addf %[[REM]], %[[TWO_PI]] : f64
 // CHECK-NEXT:    arith.select %[[IS_NEG]], %[[SHIFTED]], %[[REM]] : f64
+
+// -----
+
+// The final values of the outputs are recorded bit by bit before the return, in the order of their declarations.
+
+// CHECK-LABEL: func.func @outputs
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @outputs() attributes {qcc.entry_point} {
+    %size = oq3.constant #oq3.int<2> : !oq3.int
+    %b = oq3.declare output "b" [%size : !oq3.int] : !qcc.ref<!oq3.bits<2>>
+    %tmp = oq3.declare "tmp" : !qcc.ref<!oq3.bit>
+    %a = oq3.declare output "a" : !qcc.ref<!oq3.bit>
+    %q = oq3.physical_qubit 0 : !qcc.qubit_ref
+    %m = oq3.measure %q : !qcc.qubit_ref -> !oq3.bit
+    qcc.ref.store %m, %a : !qcc.ref<!oq3.bit>
+    return
+  }
+}
+
+// CHECK:         %[[B:.*]] = memref.alloca() : memref<2xi1>
+// CHECK:         memref.cast
+// CHECK:         %[[A:.*]] = memref.cast %{{.*}} : memref<i1> to memref<i1, strided<[], offset: ?>>
+// CHECK:         memref.store %{{.*}}, %[[A]][] : memref<i1, strided<[], offset: ?>>
+// CHECK-NEXT:    %[[I0:.*]] = arith.constant 0 : index
+// CHECK-NEXT:    %[[B0:.*]] = memref.load %[[B]][%[[I0]]] : memref<2xi1>
+// CHECK-NEXT:    qcc.record_int %[[B0]] : i1
+// CHECK-NEXT:    %[[I1:.*]] = arith.constant 1 : index
+// CHECK-NEXT:    %[[B1:.*]] = memref.load %[[B]][%[[I1]]] : memref<2xi1>
+// CHECK-NEXT:    qcc.record_int %[[B1]] : i1
+// CHECK-NEXT:    %[[A0:.*]] = memref.load %[[A]][] : memref<i1, strided<[], offset: ?>>
+// CHECK-NEXT:    qcc.record_int %[[A0]] : i1
+// CHECK-NEXT:    return

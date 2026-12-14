@@ -146,6 +146,9 @@ def OQ3_DeclareOp : OQ3_Op<"declare", [OQ3_WritesProgramStructure, AttrSizedOper
   let description = [{
         Declares the classical variable `name` with an optional initial value and returns its storage.
 
+        With `output`, the variable is an output of the program (`output bit c;`).
+        An output declaration is only valid directly in the entry function, and it has no initial value.
+
         TODO: For now only `bit` and `bit[n]` variables can be declared.
 
         Example:
@@ -153,16 +156,18 @@ def OQ3_DeclareOp : OQ3_Op<"declare", [OQ3_WritesProgramStructure, AttrSizedOper
         %c = oq3.declare "c" : !qcc.ref<!oq3.bit>
         %c2 = oq3.constant #oq3.int<2> : !oq3.int
         %d = oq3.declare "d" [%c2 : !oq3.int] = %bits : !oq3.bits<2> : !qcc.ref<!oq3.bits<2>>
+        %o = oq3.declare output "o" : !qcc.ref<!oq3.bit>
         ```
     }];
 
   let arguments = (ins StrAttr:$name,
                        Optional<AnyType>:$designator,
-                       Optional<AnyType>:$init);
+                       Optional<AnyType>:$init,
+                       UnitAttr:$output);
   let results = (outs Res<Qcc_RefType, "the variable's storage", [MemAlloc]>:$result);
   let assemblyFormat = [{
-        $name (` ` `[` $designator^ `:` type($designator) `]`)? (`=` $init^ `:` type($init))? attr-dict `:`
-        qualified(type($result))
+        (`output` $output^)? $name (` ` `[` $designator^ `:` type($designator) `]`)? (`=` $init^ `:` type($init))?
+        attr-dict `:` qualified(type($result))
     }];
   let hasVerifier = 1;
 }

@@ -28,6 +28,7 @@
 #include "mlir/IR/Value.h"
 #include "mlir/IR/ValueRange.h"
 #include "mlir/Interfaces/DataLayoutInterfaces.h"
+#include "mlir/Interfaces/FunctionInterfaces.h"
 #include "mlir/Pass/Pass.h" // IWYU pragma: keep
 #include "mlir/Support/LLVM.h"
 #include "mlir/Transforms/DialectConversion.h"
@@ -346,8 +347,27 @@ struct DeclareLowering final : public OpConversionPattern<DeclareOp> {
     if (adaptor.getInit()) {
       storeBits(rewriter, loc, adaptor.getInit(), storage);
     }
+    if (op.getOutput()) {
+      recordAtEnd(rewriter, loc, storage, op->getBlock()->getTerminator());
+    }
     rewriter.replaceOp(op, storage);
     return success();
+  }
+
+private:
+  /// Records the final value of the output `storage`, bit by bit, right before `terminator`.
+  static void recordAtEnd(OpBuilder& builder, Location loc, Value storage, Operation* terminator) {
+    OpBuilder::InsertionGuard guard(builder);
+    builder.setInsertionPoint(terminator);
+    auto storageType = cast<MemRefType>(storage.getType());
+    if (storageType.getRank() == 0) {
+      RecordIntOp::create(builder, loc, memref::LoadOp::create(builder, loc, storage, ValueRange()));
+      return;
+    }
+    for (int64_t i = 0; i < storageType.getDimSize(0); ++i) {
+      Value bit = memref::LoadOp::create(builder, loc, storage, createIndex(builder, loc, i));
+      RecordIntOp::create(builder, loc, bit);
+    }
   }
 };
 
@@ -711,6 +731,13 @@ static LogicalResult checkPreconditions(ModuleOp module, IntegerType intType, Fl
             convertible = false;
           }
         })
+        .Case([&](DeclareOp declare) {
+          if (declare.getOutput() && !declare->getParentRegion()->hasOneBlock()) {
+            declare.emitError() << "an output of an entry function with more than one block cannot be converted to "
+                                   "'qref'";
+            convertible = false;
+          }
+        })
         .Case([&](DefinedOp marker) {
           marker.emitError() << "global definitions cannot be converted to 'qref'";
           convertible = false;
@@ -732,6 +759,19 @@ static LogicalResult checkPreconditions(ModuleOp module, IntegerType intType, Fl
   return success(convertible);
 }
 
+static void warnIfNoOutputs(ModuleOp module) {
+  const bool hasOutputs =
+      module
+          .walk([](DeclareOp declare) { return declare.getOutput() ? WalkResult::interrupt() : WalkResult::advance(); })
+          .wasInterrupted();
+  if (hasOutputs) {
+    return;
+  }
+  for (FunctionOpInterface entry : getEntryPoints(module)) {
+    entry.emitWarning() << "the program declares no outputs, so it records nothing";
+  }
+}
+
 namespace {
 
 struct ConvertOQ3ToQRef final : qcc::impl::ConvertOQ3ToQRefBase<ConvertOQ3ToQRef> {
@@ -751,6 +791,7 @@ protected:
       signalPassFailure();
       return;
     }
+    warnIfNoOutputs(module);
 
     OQ3TypeConverter typeConverter(context, intType, floatType);
     ConversionTarget target(*context);
