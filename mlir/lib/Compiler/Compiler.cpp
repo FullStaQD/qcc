@@ -144,12 +144,14 @@ static void addLoweringQrisp(mlir::PassManager& pm) {
 }
 
 static void addLoweringOpenQasm(mlir::PassManager& pm) {
-  // The `oq3` module goes straight to `qref`. No `qc` stage is needed in between.
-  // TODO: Only physical qubits (`$n`) lower to static qubits so far. Virtual qubits (`qubit q;`) become `qcc.alloc`,
-  // which nothing lowers to static qubits yet.
   // The conversion records the program's `output` variables.
   pm.addPass(qcc::createConvertOQ3ToQRef());
   pm.addNestedPass<mlir::func::FuncOp>(mlir::createCanonicalizerPass());
+
+  // Virtual qubits (`qubit q;`) become `qcc.alloc`s. Replace them by static qubits.
+  // TODO: An operation on a whole register (e.g. `h q;`) becomes an `scf.parallel` over its qubits. Nothing unrolls it
+  // yet, so the targets reject such a register.
+  pm.addPass(qcc::createQRefAssignQubits());
 
   // Classical variables are `memref.alloca`s, and an element of a register is accessed through a `memref.subview`.
   // Fold the subviews into the loads and stores.
