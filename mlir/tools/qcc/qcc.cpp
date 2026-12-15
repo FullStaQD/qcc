@@ -310,7 +310,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  switch (compileTo) {
+  switch (compileTo.getValue()) {
   case Stage::Mlir:
     if (binary) {
       if (mlir::failed(mlir::writeBytecodeToFile(*module, outFile->os()))) {

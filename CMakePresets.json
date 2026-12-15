@@ -6,7 +6,6 @@
       "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "MLIR_DIR": "$env{MLIR_DIR}",
         "LLVM_EXTERNAL_LIT": "$env{LIT_BIN}"
       }
     },
@@ -38,8 +37,7 @@
       "inherits": "base-unix",
       "displayName": "dev config",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "LLVM_ENABLE_ASSERTIONS": "ON"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
       }
     },
     {
@@ -47,18 +45,7 @@
       "inherits": "base-unix",
       "displayName": "debug config",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "LLVM_ENABLE_ASSERTIONS": "ON"
-      }
-    },
-    {
-      "name": "release-asserts",
-      "inherits": "base-unix",
-      "displayName": "release config with assertions",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
-        "LLVM_ENABLE_ASSERTIONS": "ON"
+        "CMAKE_BUILD_TYPE": "Debug"
       }
     },
     {
@@ -67,8 +54,7 @@
       "displayName": "release config",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
-        "LLVM_ENABLE_ASSERTIONS": "OFF"
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
       }
     },
     {
@@ -84,8 +70,7 @@
       "inherits": "base-windows",
       "displayName": "release config (Windows)",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "LLVM_ENABLE_ASSERTIONS": "OFF"
+        "CMAKE_BUILD_TYPE": "Release"
       }
     }
   ],
@@ -97,10 +82,6 @@
     {
       "name": "debug",
       "configurePreset": "debug"
-    },
-    {
-      "name": "release-asserts",
-      "configurePreset": "release-asserts"
     },
     {
       "name": "release",
@@ -129,11 +110,6 @@
       "name": "debug",
       "inherits": "base",
       "configurePreset": "debug"
-    },
-    {
-      "name": "release-asserts",
-      "inherits": "base",
-      "configurePreset": "release-asserts"
     },
     {
       "name": "release",
