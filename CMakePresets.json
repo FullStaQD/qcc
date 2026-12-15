@@ -52,11 +52,23 @@
       }
     },
     {
+      "name": "release-asserts",
+      "inherits": "base-unix",
+      "displayName": "release config with assertions",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
+        "LLVM_ENABLE_ASSERTIONS": "ON"
+      }
+    },
+    {
       "name": "release",
       "inherits": "base-unix",
       "displayName": "release config",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
+        "LLVM_ENABLE_ASSERTIONS": "OFF"
       }
     },
     {
@@ -72,7 +84,8 @@
       "inherits": "base-windows",
       "displayName": "release config (Windows)",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "LLVM_ENABLE_ASSERTIONS": "OFF"
       }
     }
   ],
@@ -84,6 +97,10 @@
     {
       "name": "debug",
       "configurePreset": "debug"
+    },
+    {
+      "name": "release-asserts",
+      "configurePreset": "release-asserts"
     },
     {
       "name": "release",
@@ -112,6 +129,11 @@
       "name": "debug",
       "inherits": "base",
       "configurePreset": "debug"
+    },
+    {
+      "name": "release-asserts",
+      "inherits": "base",
+      "configurePreset": "release-asserts"
     },
     {
       "name": "release",

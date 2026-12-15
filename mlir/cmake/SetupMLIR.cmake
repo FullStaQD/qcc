@@ -17,6 +17,25 @@ include(AddLLVM)
 include(AddMLIR)
 include(${CMAKE_CURRENT_LIST_DIR}/AddQCCDoc.cmake)
 
+# LLVMConfig.cmake sets LLVM_ENABLE_ASSERTIONS to LLVM's own setting, which hides the cache variable. A value given to
+# qcc (e.g. by a preset) wins: qcc with assertions works with an LLVM without them and vice versa. Without one, qcc
+# follows LLVM.
+if(DEFINED CACHE{LLVM_ENABLE_ASSERTIONS})
+  set(LLVM_ENABLE_ASSERTIONS $CACHE{LLVM_ENABLE_ASSERTIONS})
+endif()
+# GCC's uninitialized-use warnings give false positives (e.g. in LLVM's Hashing.h). LLVM's own build turns them off as
+# below (llvm/cmake/config-ix.cmake), which is not part of the installed CMake modules.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 15.0)
+    set(USE_NO_UNINITIALIZED 1)
+  else()
+    set(USE_NO_MAYBE_UNINITIALIZED 1)
+  endif()
+endif()
+# Applies LLVM_ENABLE_ASSERTIONS (undefines NDEBUG, which CMake defines for all build types but Debug), LLVM's warning
+# flags and more, as in MLIR's standalone example.
+include(HandleLLVMOptions)
+
 include_directories(SYSTEM ${LLVM_INCLUDE_DIRS} ${MLIR_INCLUDE_DIRS})
 include_directories(${PROJECT_SOURCE_DIR}/mlir/include)
 include_directories(${PROJECT_BINARY_DIR}/mlir/include)

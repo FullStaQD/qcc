@@ -70,6 +70,9 @@ If you are using a devcontainer, configure the project like so:
 ```
 
 This uses [cmake presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html).
+`dev` and `debug` are for development, both with assertions.
+`release-asserts` and `release` (without assertions) are for CI and releases, and treat warnings as errors.
+To build with them despite warnings, add `--compile-no-warning-as-error` to the configure command.
 You might want to create your own `CMakeUserPresets.json` (it is under gitignore).
 On the other hand, if you manually installed LLVM and MLIR, run:
 
