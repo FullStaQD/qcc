@@ -16,7 +16,7 @@
 # ///
 
 """
-Generate OpenQASM 3 from a Qrisp source file written for Qrisp's static mode.
+Generate OpenQASM 3 from a Qrisp source file written for Qrisp's static (non-jasp) mode.
 
 Usage::
 

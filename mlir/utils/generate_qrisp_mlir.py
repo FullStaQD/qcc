@@ -16,7 +16,7 @@
 # ///
 
 """
-Generate MLIR (in the ``jasp`` dialect) from a Qrisp source file.
+Generate MLIR (in the ``jasp`` dialect) from a Qrisp dynamic mode (i.e. using `jasp`) source file.
 
 Usage::
 
