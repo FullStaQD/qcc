@@ -66,8 +66,30 @@ you are done over there you have to update the patches over here like so:
 rm third-party/llvm/patches/qisa/*.patch # always remove the old ones
 BASE_REV=$(cat third-party/llvm/base.rev)
 git -C /path/to/llvm-fork format-patch $BASE_REV..fullstaqd-qisa \
-  -o /path/to/qcc/third-party/llvm/patches/qisa
+  -o /path/to/qcc/third-party/llvm/patches/qisa -- . ':!.github'
 ```
+
+The pathspec `':!.github'` leaves out the fork's own CI, which is not part of our patches to LLVM.
+
+## Workflows on the fork
+
+The fork contains all of LLVM's GitHub workflows. We disable them since they are meant for upstream LLVM; the fork only
+runs its own `qcc-test.yml`, which tests our patches. GitHub enables new workflow files right away, so check the list
+whenever the fork gets new upstream commits (e.g. when updating `base.rev`) and disable every new one:
+
+```shell
+# All workflows, including the disabled ones (LLVM has more than the default limit of 50):
+gh workflow list -R FullStaQD/llvm-project --all --limit 1000
+
+# Only the enabled ones:
+gh workflow list -R FullStaQD/llvm-project --limit 1000
+
+# Disable a workflow, one at a time:
+gh workflow disable gha-codeql.yml -R FullStaQD/llvm-project
+```
+
+`Dependency Graph` shows up as enabled as well. It is not one of LLVM's workflows but part of GitHub's dependency graph
+feature, so leave it alone.
 
 ## License
 
