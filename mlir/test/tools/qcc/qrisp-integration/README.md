@@ -1,16 +1,17 @@
 # Integration Tests with Qrisp
 
 End-to-end tests that start from a [Qrisp](https://qrisp.eu/) program: the program is converted to MLIR in the `jasp`
-dialect once, checked in, and compiled by `qcc` in the test. Where a simulator is available the compiled program is
-also run.
+dialect (or, in `openqasm-magic/`, to OpenQASM 3) once, checked in, and compiled by `qcc` in the test. Where a
+simulator is available the compiled program is also run.
 
-| Folder    | Compiled for                              | Simulator               |
-| --------- | ----------------------------------------- | ----------------------- |
-| `qir/`    | QIR                                       | `qir-runner`            |
-| `hisepq/` | HiSEP-Q QISA (`--target=hisepq`)          | `sim_hisepq`, see below |
-| `magic/`  | a MAGIC device (`--quantum-device=magic`) | `magic-runner`          |
+| Folder            | Input      | Compiled for                              | Simulator               |
+| ----------------- | ---------- | ----------------------------------------- | ----------------------- |
+| `qir/`            | `jasp`     | QIR                                       | `qir-runner`            |
+| `hisepq/`         | `jasp`     | HiSEP-Q QISA (`--target=hisepq`)          | `sim_hisepq`, see below |
+| `magic/`          | `jasp`     | a MAGIC device (`--quantum-device=magic`) | `magic-runner`          |
+| `openqasm-magic/` | OpenQASM 3 | a MAGIC device (`--quantum-device=magic`) | `magic-runner`          |
 
-Each test consists of the Qrisp source `<name>.py` and the test `<name>.mlir` generated from it.
+Each test consists of the Qrisp source `<name>.py` and the test `<name>.mlir` (or `<name>.qasm`) generated from it.
 
 ---
 
@@ -25,6 +26,12 @@ mlir/utils/generate_qrisp_mlir.py my_program.py > my_program.mlir
 
 The script installs Qrisp on the fly (it needs `uv`). Add or update the `RUN` lines and `FileCheck` directives as
 usual. See existing tests for inspiration.
+
+For `openqasm-magic/`, generate OpenQASM 3 instead:
+
+```bash
+mlir/utils/generate_qrisp_qasm.py my_program.py > my_program.qasm
+```
 
 ## Notes on Qrisp programs
 
@@ -53,6 +60,14 @@ A MAGIC program is a fixed sequence of gates followed by the measurement of all 
 - should have a (nearly) deterministic outcome, so that the simulation can be checked.
 
 The tests simulate the compiled program with `mlir/utils/magic-runner` (see its `--help`).
+
+### Additional rules for `openqasm-magic/`
+
+These programs use Qrisp's static mode.
+The function returns the `QuantumVariable` to measure instead of measuring it. The script calls `get_measurement` on
+it.
+
+Except for the measurements, the rules for `magic` apply.
 
 ### Notes for `hisepq/`
 
