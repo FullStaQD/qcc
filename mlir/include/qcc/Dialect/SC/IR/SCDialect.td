@@ -43,8 +43,7 @@ def SC_Dialect : Dialect {
         - Timestamps are ISO 8601 strings.
         - A two-qubit pair `[a, b]` means the gate with `a` as its first operand (control `a`, target `b` for `cx`). A
           gate works in a direction only if it is listed in that direction, so a gate that works both ways, such as
-          `cz`, lists both. Two qubits are coupled when some two-qubit gate is listed on them, in either direction;
-          pairs that touch an inactive qubit are ignored.
+          `cz`, lists both.
         - Any figure, any calibration entry and the whole calibration may be missing.
 
         Passes read the device through the `SCDevice` C++ class rather than through the attributes.

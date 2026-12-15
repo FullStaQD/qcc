@@ -125,8 +125,7 @@ def SC_ArchitectureAttr : SC_Attr<"Architecture", "architecture"> {
         - `time_unit_ns`: the length of a tick in nanoseconds; every duration is an integer number of ticks. Required
           when the architecture or its calibration gives a duration.
         - `single`: the native single-qubit gates, each available on every active qubit.
-        - `pair`: the native two-qubit gates, with the directed qubit pairs they act on. The couplers follow from
-          these.
+        - `pair`: the native two-qubit gates, with the directed qubit pairs they act on.
         - `measure_duration`, `reset_duration`: nominal durations of a measurement and of a reset, in ticks.
 
         Example:

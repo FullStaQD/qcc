@@ -21,8 +21,7 @@ module attributes {qcc.device = #sc.device<name = "one-way", architecture = #arc
 // CHECK-PRINT:      #cal = #sc.calibration<id = "one-way", timestamp = "2026-12-01T00:00:00Z",
 // CHECK-PRINT-SAME:   pair = [#sc.pair_cal<cx, [0, 1], fidelity = 0.99>, #sc.pair_cal<cx, [2, 1], fidelity = 0.98, duration = 1700>]>
 
-// Couplers have no direction: 0 and 1 are coupled although cx cannot act on [1, 0], and the distance from 1 to 0 is 1,
-// as from 0 to 1.
+// Couplers have no direction: 0 and 1 are coupled although cx cannot act on [1, 0].
 // CHECK-LABEL: device "one-way"
 // CHECK:       couplers: 2
 // CHECK-NEXT:    [0, 1] [1, 2]{{$}}

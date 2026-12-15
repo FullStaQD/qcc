@@ -35,6 +35,11 @@ namespace qcc::sc {
 /// single-qubit gate, a directed pair `[a, b]` for a two-qubit gate (`a` is its first operand). A gate is *available*
 /// at a location if it is native there and the location touches no inactive qubit.
 ///
+/// Two qubits are *coupled*, joined by a *coupler*, when some two-qubit gate is available on them in either direction.
+/// A coupler has no direction: with single-qubit gates around it, a gate in one direction gives the other (`cx` on
+/// `[b, a]` is `cx` on `[a, b]` between Hadamards on both qubits). Placement and routing therefore only need the
+/// couplers; the direction matters only when gates are lowered to native ones.
+///
 /// Durations are integer numbers of ticks, `timeUnitNs()` long.
 ///
 /// Calibration answers are `std::nullopt` when the figure is missing: the device has no calibration, the calibration
