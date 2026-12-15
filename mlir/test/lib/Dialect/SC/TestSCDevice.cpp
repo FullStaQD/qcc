@@ -81,7 +81,7 @@ private:
     os << "\n";
 
     os << "couplers: " << device.couplers().size() << "\n ";
-    for (const QubitPair coupler : device.couplers()) {
+    for (const QubitPair& coupler : device.couplers()) {
       os << " [" << coupler.first << ", " << coupler.second << "]";
     }
     os << "\n";
@@ -148,7 +148,7 @@ private:
         }
         os << "\n";
       }
-      for (const QubitPair pair : device.locations(kind)) {
+      for (const QubitPair& pair : device.locations(kind)) {
         const auto [a, b] = pair;
         os << "  " << stringifyEnum(kind) << " on [" << a << ", " << b
            << "]: duration = " << format(device.duration(kind, a, b))
