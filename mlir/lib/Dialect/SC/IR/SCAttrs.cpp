@@ -262,7 +262,7 @@ LogicalResult PairAttr::verify(function_ref<InFlightDiagnostic()> emitError, Pai
   }
 
   llvm::DenseSet<QubitPair> seen;
-  for (const QubitPair pair : pairs) {
+  for (const QubitPair& pair : pairs) {
     if (pair.first == pair.second) {
       return emitError() << "pair " << formatPair(pair) << " of '" << name << "' names qubit " << pair.first
                          << " twice";
@@ -305,7 +305,7 @@ LogicalResult ArchitectureAttr::verify(function_ref<InFlightDiagnostic()> emitEr
       return emitError() << "two-qubit gate '" << stringifyEnum(gate.getKind()) << "' is listed twice";
     }
     const std::string where = "in a pair of '" + stringifyPairGateKind(gate.getKind()).str() + "'";
-    for (const QubitPair qubits : gate.getPairs()) {
+    for (const QubitPair& qubits : gate.getPairs()) {
       if (failed(verifyQubit(emitError, qubits.first, numQubits, where)) ||
           failed(verifyQubit(emitError, qubits.second, numQubits, where))) {
         return failure();
