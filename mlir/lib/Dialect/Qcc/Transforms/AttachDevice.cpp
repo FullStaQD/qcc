@@ -10,6 +10,7 @@
 #include "qcc/Dialect/Magic/IR/Magic.h" // IWYU pragma: keep, a device file may carry a `#magic.device`.
 #include "qcc/Dialect/Qcc/IR/Qcc.h"
 #include "qcc/Dialect/Qcc/Transforms/Passes.h" // IWYU pragma: keep
+#include "qcc/Dialect/SC/IR/SC.h"              // IWYU pragma: keep, a device file may carry an `#sc.device`.
 
 #include "mlir/IR/Attributes.h"
 #include "mlir/IR/BuiltinOps.h"

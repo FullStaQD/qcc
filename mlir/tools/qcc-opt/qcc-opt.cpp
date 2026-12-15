@@ -41,6 +41,7 @@
 #if QCC_INCLUDE_TESTS
 namespace qcc::test {
 void registerTestDialect(mlir::DialectRegistry& registry);
+void registerTestSCDevicePass();
 } // namespace qcc::test
 #endif
 
@@ -96,6 +97,10 @@ int main(int argc, char** argv) {
   qcc::oq3::registerOQ3Passes();
   qcc::registerQccAttachDevice();
   qcc::registerQccOneShotBufferize();
+
+#if QCC_INCLUDE_TESTS
+  qcc::test::registerTestSCDevicePass();
+#endif
 
   return mlir::asMainReturnCode(mlir::MlirOptMain(argc, argv, "qcc optimizer", registry));
 }

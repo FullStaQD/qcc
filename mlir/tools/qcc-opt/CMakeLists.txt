@@ -40,5 +40,5 @@ target_link_libraries(
           MLIRTransformUtils)
 
 if(QCC_INCLUDE_TESTS)
-  target_link_libraries(qcc-opt PRIVATE QCCTestDialect)
+  target_link_libraries(qcc-opt PRIVATE QCCTestDialect QCCTestSCDevice)
 endif()
