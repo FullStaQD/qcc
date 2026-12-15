@@ -80,13 +80,3 @@ std::string formatNumber(double value);
 
 #define GET_ATTRDEF_CLASSES
 #include "qcc/Dialect/SC/IR/SCAttrs.h.inc"
-
-namespace qcc::sc {
-
-/// Verifies that `calibration` fits `architecture`: every qubit it names exists, every gate it calibrates is native,
-/// every pair it calibrates is listed for its gate, and the architecture gives a time unit if the calibration gives
-/// durations. `#sc.device` calls this from its verifier, and `SCDevice` when it swaps in a new calibration.
-llvm::LogicalResult verifyCalibration(llvm::function_ref<mlir::InFlightDiagnostic()> emitError,
-                                      ArchitectureAttr architecture, CalibrationAttr calibration);
-
-} // namespace qcc::sc

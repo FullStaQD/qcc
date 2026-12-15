@@ -395,8 +395,11 @@ LogicalResult CalibrationAttr::verify(function_ref<InFlightDiagnostic()> emitErr
   return success();
 }
 
-LogicalResult qcc::sc::verifyCalibration(function_ref<InFlightDiagnostic()> emitError, ArchitectureAttr architecture,
-                                         CalibrationAttr calibration) {
+/// Verifies that `calibration` fits `architecture`: every qubit it names exists, every gate it calibrates is native,
+/// every pair it calibrates is listed for its gate, and the architecture gives a time unit if the calibration gives
+/// durations.
+static LogicalResult verifyCalibration(function_ref<InFlightDiagnostic()> emitError, ArchitectureAttr architecture,
+                                       CalibrationAttr calibration) {
   const int64_t numQubits = architecture.getNumQubits();
 
   for (const QubitCalAttr entry : calibration.getQubits()) {

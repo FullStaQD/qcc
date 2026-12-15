@@ -216,15 +216,6 @@ FailureOr<SCDevice> SCDevice::fromParentModule(Operation* op, StringRef passName
   return lookUpDevice(module, [&] { return op->emitOpError() << "needs a device for " << passName << ": "; });
 }
 
-FailureOr<SCDevice> SCDevice::withCalibration(CalibrationAttr calibrationAttr,
-                                              function_ref<InFlightDiagnostic()> emitError) const {
-  if (failed(verifyCalibration(emitError, attr.getArchitecture(), calibrationAttr))) {
-    return failure();
-  }
-  auto newAttr = DeviceAttr::get(attr.getContext(), attr.getName(), attr.getArchitecture(), calibrationAttr);
-  return SCDevice(newAttr, architecture, std::make_shared<const Calibration>(calibrationAttr));
-}
-
 StringRef SCDevice::name() const { return attr.getName(); }
 
 //===----------------------------------------------------------------------===//

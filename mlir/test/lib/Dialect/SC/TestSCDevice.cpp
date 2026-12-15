@@ -12,7 +12,6 @@
 #include "qcc/Dialect/SC/IR/SC.h"
 
 #include "mlir/IR/BuiltinOps.h"
-#include "mlir/IR/Diagnostics.h"
 #include "mlir/Pass/Pass.h"
 #include "mlir/Pass/PassRegistry.h"
 #include "mlir/Support/LLVM.h"
@@ -34,10 +33,6 @@ using namespace qcc::sc;
 namespace {
 
 /// Prints what `SCDevice` answers for the device of the module, so that lit tests can check it.
-///
-/// A device has one calibration. To test replacing it, a module may carry a second `#sc.calibration` as the
-/// attribute `test.calibration`: the pass then also prints the device with that calibration in place of its own, and
-/// whether the two devices share the architecture.
 struct TestSCDevice final : PassWrapper<TestSCDevice, OperationPass<ModuleOp>> {
   MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(TestSCDevice)
 
@@ -57,18 +52,6 @@ protected:
       return signalPassFailure();
     }
     print(*device);
-
-    auto calibration = dyn_cast_if_present<CalibrationAttr>(module->getAttr("test.calibration"));
-    if (!calibration) {
-      return;
-    }
-    FailureOr<SCDevice> recalibrated = device->withCalibration(calibration, [&] { return module.emitError(); });
-    if (failed(recalibrated)) {
-      return signalPassFailure();
-    }
-    llvm::outs() << "\nrecalibrated, shares architecture: "
-                 << (recalibrated->sharesArchitectureWith(*device) ? "yes" : "no") << "\n";
-    print(*recalibrated);
   }
 
 private:

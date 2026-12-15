@@ -13,13 +13,11 @@
 #include "qcc/Dialect/SC/IR/SC.h"
 
 #include "mlir/IR/BuiltinOps.h"
-#include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/Support/LLVM.h"
 
 #include "llvm/ADT/ArrayRef.h"
-#include "llvm/ADT/STLFunctionalExtras.h"
 #include "llvm/ADT/StringRef.h"
 
 #include <cstdint>
@@ -31,8 +29,7 @@ namespace qcc::sc {
 /// Corresponds to `#sc.device` in IR: the only way passes read a superconducting device.
 ///
 /// A value type over shared immutable storage. Copies are cheap. The device is validated once, by the attribute
-/// verifier, and never changes after. The architecture and the calibration are held apart, so that a device with a new
-/// calibration (`withCalibration`) shares the architecture and everything computed from it (couplers, distances).
+/// verifier, and never changes after.
 ///
 /// Qubits are the hardware's qubit indices, 0 to `numQubits()` - 1. A *location* is where a gate acts: a qubit for a
 /// single-qubit gate, a directed pair `[a, b]` for a two-qubit gate (`a` is its first operand). A gate is *available*
@@ -60,14 +57,6 @@ public:
 
   /// This device as an `#sc.device` attribute.
   [[nodiscard]] DeviceAttr toAttr() const { return attr; }
-
-  /// The same chip with `calibration` in place of the current one, if any. Shares the architecture with this device.
-  /// Fails, reporting through `emitError`, if `calibration` does not fit the architecture.
-  [[nodiscard]] mlir::FailureOr<SCDevice>
-  withCalibration(CalibrationAttr calibration, llvm::function_ref<mlir::InFlightDiagnostic()> emitError) const;
-
-  /// Whether `other` shares this device's architecture, and with it everything computed from it.
-  [[nodiscard]] bool sharesArchitectureWith(const SCDevice& other) const { return architecture == other.architecture; }
 
   [[nodiscard]] llvm::StringRef name() const;
 
@@ -179,7 +168,7 @@ public:
   [[nodiscard]] std::optional<double> metric(PairGateKind kind, int64_t a, int64_t b, llvm::StringRef name) const;
 
 private:
-  /// What the architecture says and everything derived from it, shared by all devices with this architecture.
+  /// What the architecture says and everything derived from it.
   struct Architecture;
   /// The calibration's entries, indexed by location.
   struct Calibration;
