@@ -10,7 +10,8 @@ repository. We do this in [our own llvm
 fork](https://github.com/FullStaQD/llvm-project). From there we generate patches
 for LLVM which are hosted in the sub-directory `patches/qisa/`.
 
-The simplest way to get a patched version of LLVM is to use the provided script:
+The simplest way to get a patched LLVM is to install a [prebuilt one](#prebuilt-llvm). To build it yourself, start with
+the provided script:
 
 ```shell
 # Make sure you understand what the script is doing:
@@ -56,6 +57,22 @@ cmake --build build/my-llvm # takes a while
 Finally point `qcc` at this build (`LLVM_DIR` and `MLIR_DIR`). An install works too: the presets also install the test
 tools like `FileCheck` and the gtest library, which `qcc`'s tests need.
 
+## Prebuilt LLVM
+
+[FullStaQD/llvm-build](https://github.com/FullStaQD/llvm-build) builds LLVM with our patches and presets for Linux
+(`x86_64` and `aarch64`, glibc 2.28 or newer) and macOS (`arm64`, 15.0 or newer), each in two variants: `assertions`
+(LLVM with assertions) and `release` (without). `prebuilt.pin` pins the release that `qcc` uses. To install it:
+
+```shell
+# Make sure you understand what the script is doing:
+./utils/provision-llvm-prebuilt --help
+
+./utils/provision-llvm-prebuilt --variant assertions --prefix /path/to/qcc-llvm-assertions
+```
+
+Then configure `qcc` with `-DMLIR_DIR=/path/to/qcc-llvm-assertions/lib/cmake/mlir`. When a new pin comes in (e.g. with
+`git pull`), the next configure of `qcc` warns until you run the script again.
+
 ## Developing QISA backends
 
 As already pointed out development happens in our dedicated fork of LLVM. Once
@@ -70,6 +87,39 @@ git -C /path/to/llvm-fork format-patch $BASE_REV..fullstaqd-qisa \
 ```
 
 The pathspec `':!.github'` leaves out the fork's own CI, which is not part of our patches to LLVM.
+
+## Updating LLVM
+
+Every change of the LLVM inputs in this directory (`base.rev`, the patches or `llvm-cmake-presets.json`) needs a new
+[prebuilt LLVM](#prebuilt-llvm). `prebuilt.pin` records the input hash of its release (see `utils/llvm-input-hash`).
+Until the pin is updated, it is stale and `utils/provision-llvm-prebuilt` refuses to run, and with it the CI jobs that
+use it. To update it:
+
+1. Open a PR with the changed inputs, plus any changes the new LLVM needs in `qcc`.
+2. Build a release from the PR's head commit with the workflow in
+   [FullStaQD/llvm-build](https://github.com/FullStaQD/llvm-build), which needs maintainer access there. It takes
+   two to three hours:
+
+   ```shell
+   # After pushing the PR's head commit:
+   gh workflow run build.yml -R FullStaQD/llvm-build -f qcc-commit=$(git rev-parse HEAD) -f publish=true
+   ```
+
+   Without `-f publish=true` the archives only become artifacts of the workflow run.
+
+3. Download the pin of the new release into the PR and check it locally. The summary of the workflow run names the
+   new tag:
+
+   ```shell
+   TAG=<tag of the new release>
+   curl -fsSLo third-party/llvm/prebuilt.pin \
+     https://github.com/FullStaQD/llvm-build/releases/download/$TAG/$TAG.pin
+   ./utils/provision-llvm-prebuilt
+   ```
+
+4. Once CI passes, the PR can merge.
+
+If the inputs change again before the PR merges, repeat steps 2 and 3. Don't edit the pin by hand.
 
 ## Workflows on the fork
 

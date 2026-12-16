@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ASSET_REPO=FullStaQD/llvm-build
+
+# The repo root without git, so that this also works on a plain copy of the files, e.g. in a container build.
+REPO_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+
+# Defines TAG, INPUT_HASH and one SHA256_<os>_<arch>_<variant> per archive.
+source "$REPO_ROOT/third-party/llvm/prebuilt.pin"
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/} [--variant VARIANT] [--prefix PREFIX] [--force]
+
+Download the prebuilt LLVM that third-party/llvm/prebuilt.pin pins, verify the archive against its pinned SHA256, and
+install it to PREFIX.
+
+  repo:    https://github.com/$ASSET_REPO
+  release: $TAG
+
+The pin also records the input hash of the release. If the LLVM inputs in third-party/llvm/ have changed since, the pin
+is stale and this fails, see "Updating LLVM" in third-party/llvm/README.md.
+
+Re-running is a no-op while PREFIX holds the pinned release. A new pin (or --force) makes the next run replace PREFIX
+as a whole. Hence PREFIX must not exist yet, be empty, or hold an LLVM installed by this script.
+
+Configure qcc with -DMLIR_DIR=PREFIX/lib/cmake/mlir to use it.
+
+Options:
+  --variant VARIANT  assertions (LLVM with assertions) or release (without). Defaults to assertions.
+  --prefix PREFIX    Directory to install into. Defaults to \$HOME/.local/opt/qcc-llvm-VARIANT.
+  --force            Reinstall even if the pinned release is already installed.
+  -h, --help         Show this message.
+EOF
+}
+
+VARIANT=assertions
+PREFIX=
+FORCE=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  --variant)
+    [[ $# -ge 2 ]] || { echo "${0##*/}: --variant requires an argument" >&2; exit 1; }
+    VARIANT=$2
+    shift 2
+    ;;
+  --variant=*)
+    VARIANT=${1#--variant=}
+    shift
+    ;;
+  --prefix)
+    [[ $# -ge 2 ]] || { echo "${0##*/}: --prefix requires an argument" >&2; exit 1; }
+    PREFIX=$2
+    shift 2
+    ;;
+  --prefix=*)
+    PREFIX=${1#--prefix=}
+    shift
+    ;;
+  --force)
+    FORCE=true
+    shift
+    ;;
+  *)
+    echo "${0##*/}: unknown argument: $1" >&2
+    usage >&2
+    exit 1
+    ;;
+  esac
+done
+
+case "$VARIANT" in
+assertions | release) ;;
+*)
+  echo "${0##*/}: unknown variant: $VARIANT (expected assertions or release)" >&2
+  exit 1
+  ;;
+esac
+
+PREFIX=${PREFIX:-$HOME/.local/opt/qcc-llvm-$VARIANT}
+
+ACTUAL_INPUT_HASH=$("$REPO_ROOT/utils/llvm-input-hash")
+if [[ "$ACTUAL_INPUT_HASH" != "$INPUT_HASH" ]]; then
+  echo "${0##*/}: stale pin: the LLVM inputs in third-party/llvm/ have changed since $TAG was built." >&2
+  echo "  input hash of $TAG: $INPUT_HASH" >&2
+  echo "  input hash of this checkout: $ACTUAL_INPUT_HASH" >&2
+  echo "Update the pin, see \"Updating LLVM\" in third-party/llvm/README.md." >&2
+  exit 1
+fi
+
+# The host platform as in the archive names.
+case "$(uname -s)-$(uname -m)" in
+Linux-x86_64) PLATFORM=linux-x86_64 ;;
+Linux-aarch64) PLATFORM=linux-aarch64 ;;
+Darwin-arm64) PLATFORM=macos-arm64 ;;
+*) PLATFORM=unsupported ;;
+esac
+
+CHECKSUM_VAR="SHA256_${PLATFORM//-/_}_$VARIANT"
+if [[ -z "${!CHECKSUM_VAR:-}" ]]; then
+  echo "${0##*/}: no prebuilt LLVM for $(uname -s) $(uname -m), see the archives of the release:" >&2
+  echo "  https://github.com/$ASSET_REPO/releases/tag/$TAG" >&2
+  exit 1
+fi
+
+INFO="$PREFIX/qcc-llvm-build-info.txt"
+
+# Skip install if not forced and the build info fits.
+if [[ "$FORCE" == false && -f "$INFO" ]] &&
+  grep -qxF "tag: $TAG" "$INFO" &&
+  grep -qxF "platform: $PLATFORM" "$INFO" &&
+  grep -qxF "variant: $VARIANT" "$INFO"; then
+  echo "$TAG ($VARIANT) already installed at $PREFIX, skipping."
+  exit 0
+fi
+
+# The install below deletes PREFIX: only do that to an earlier install, never to e.g. a mistyped --prefix=$HOME.
+if [[ -e "$PREFIX" && ! -f "$INFO" && -n "$(ls -A -- "$PREFIX")" ]]; then
+  echo "${0##*/}: $PREFIX exists and does not hold a prebuilt LLVM, refusing to replace it." >&2
+  exit 1
+fi
+
+# sha256sum on Linux, shasum on macOS. Both print "<sha256>  <file>".
+sha256() {
+  if command -v sha256sum >/dev/null; then
+    sha256sum "$@"
+  else
+    shasum -a 256 "$@"
+  fi
+}
+
+# Name of the archive and of its only top-level directory.
+ARCHIVE="$TAG-$PLATFORM-$VARIANT"
+URL="https://github.com/$ASSET_REPO/releases/download/$TAG/$ARCHIVE.tar.xz"
+
+# Next to PREFIX: the archive and its contents take several GB, possibly too much for a RAM-backed /tmp, and the final
+# move stays on the same file system.
+mkdir -p -- "$(dirname -- "$PREFIX")"
+STAGING=$(mktemp -d "$(dirname -- "$PREFIX")/.${0##*/}.XXXXXX")
+trap 'rm -rf "$STAGING"' EXIT
+
+# The download takes a while: show progress, but not in CI logs.
+if [[ -t 2 ]]; then
+  PROGRESS=(--progress-bar)
+else
+  PROGRESS=(--silent --show-error)
+fi
+
+echo "Downloading $URL"
+curl --fail --location --retry 3 "${PROGRESS[@]}" --proto '=https' --tlsv1.2 \
+  -o "$STAGING/$ARCHIVE.tar.xz" "$URL"
+
+ACTUAL=$(sha256 "$STAGING/$ARCHIVE.tar.xz" | cut -d' ' -f1)
+if [[ "$ACTUAL" != "${!CHECKSUM_VAR}" ]]; then
+  echo "${0##*/}: SHA256 mismatch for $ARCHIVE.tar.xz, refusing to install." >&2
+  echo "  expected: ${!CHECKSUM_VAR}" >&2
+  echo "  actual:   $ACTUAL" >&2
+  exit 1
+fi
+
+# -m gives the files the current time instead of their build time, so that a build against an earlier install notices
+# the new headers and libraries. GNU tar and macOS's tar name it differently in long form.
+echo "Unpacking $ARCHIVE.tar.xz"
+tar -x -J -m --no-same-owner -C "$STAGING" -f "$STAGING/$ARCHIVE.tar.xz"
+rm -rf -- "$PREFIX"
+mv -- "$STAGING/$ARCHIVE" "$PREFIX"
+
+PREFIX=$(cd -- "$PREFIX" && pwd)
+echo "Installed $TAG ($VARIANT) to $PREFIX"
+echo "Configure qcc with -DMLIR_DIR=$PREFIX/lib/cmake/mlir to use it."

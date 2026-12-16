@@ -1,0 +1,12 @@
+# Pin of the prebuilt LLVM this qcc commit uses, the release
+# https://github.com/FullStaQD/llvm-build/releases/tag/qcc-llvm-23.1.0-gea7d852-r1
+# Don't edit it by hand, see "Updating LLVM" in third-party/llvm/README.md. qcc's install script
+# refuses to run if INPUT_HASH no longer matches third-party/llvm/ (stale pin).
+TAG=qcc-llvm-23.1.0-gea7d852-r1
+INPUT_HASH=d86b545a7c3fa156614b36da02f20346b561ce164646aa47003c31bd0c667c33
+SHA256_linux_aarch64_assertions=293396b4883f505c7514a962433356c2888b00712c352cb485432b871db7bffa
+SHA256_linux_aarch64_release=c02da949b473c8a6d0dc64ab6bf186c1647f64d50810db70b74aa374e28dcf82
+SHA256_linux_x86_64_assertions=ed0e7144cc041b53007a6d301450d06815546c6536a1600cf3a5b251535c9c5e
+SHA256_linux_x86_64_release=32eae2b88409ddfa163a8422e2e916baaf43426ba25ec7548b12fa149ace9313
+SHA256_macos_arm64_assertions=16132e0df087907dffc22c0e2f0872e8d34ce58f566fde5c00090c77748ffe12
+SHA256_macos_arm64_release=fc52d82b66f2e58e5f23c754a15c8843fd2a033e44512a7070c63803e96e4e94

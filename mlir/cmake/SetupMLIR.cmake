@@ -20,3 +20,27 @@ include(${CMAKE_CURRENT_LIST_DIR}/AddQCCDoc.cmake)
 include_directories(SYSTEM ${LLVM_INCLUDE_DIRS} ${MLIR_INCLUDE_DIRS})
 include_directories(${PROJECT_SOURCE_DIR}/mlir/include)
 include_directories(${PROJECT_BINARY_DIR}/mlir/include)
+
+# A prebuilt LLVM from utils/provision-llvm-prebuilt comes with a build info. Warn if it is not the release that
+# third-party/llvm/prebuilt.pin pins, e.g. after pulling a new pin. A self-built LLVM has no build info and is not
+# checked.
+set(QCC_LLVM_BUILD_INFO "${LLVM_BINARY_DIR}/qcc-llvm-build-info.txt")
+if(EXISTS "${QCC_LLVM_BUILD_INFO}")
+  set(QCC_LLVM_PIN "${PROJECT_SOURCE_DIR}/third-party/llvm/prebuilt.pin")
+  # A new pin re-runs the check.
+  set_property(
+    DIRECTORY
+    APPEND
+    PROPERTY CMAKE_CONFIGURE_DEPENDS "${QCC_LLVM_PIN}")
+  file(STRINGS "${QCC_LLVM_BUILD_INFO}" QCC_LLVM_TAG REGEX "^tag: ")
+  file(STRINGS "${QCC_LLVM_BUILD_INFO}" QCC_LLVM_VARIANT REGEX "^variant: ")
+  file(STRINGS "${QCC_LLVM_PIN}" QCC_LLVM_PINNED_TAG REGEX "^TAG=")
+  string(REGEX REPLACE "^tag: " "" QCC_LLVM_TAG "${QCC_LLVM_TAG}")
+  string(REGEX REPLACE "^variant: " "" QCC_LLVM_VARIANT "${QCC_LLVM_VARIANT}")
+  string(REGEX REPLACE "^TAG=" "" QCC_LLVM_PINNED_TAG "${QCC_LLVM_PINNED_TAG}")
+  if(NOT "${QCC_LLVM_TAG}" STREQUAL "${QCC_LLVM_PINNED_TAG}")
+    message(WARNING "The prebuilt LLVM in ${LLVM_BINARY_DIR} is ${QCC_LLVM_TAG}, but third-party/llvm/prebuilt.pin "
+                    "pins ${QCC_LLVM_PINNED_TAG}. Install the pinned one with:\n"
+                    "  utils/provision-llvm-prebuilt --variant ${QCC_LLVM_VARIANT} --prefix ${LLVM_BINARY_DIR}")
+  endif()
+endif()
