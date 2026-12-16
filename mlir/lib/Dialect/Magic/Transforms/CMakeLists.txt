@@ -5,6 +5,7 @@ add_mlir_dialect_library(
   CompileSwap.cpp
   FinalizeZXZ.cpp
   Layer.cpp
+  LegalizeTranscodes.cpp
   MeasureAndRecordGarbage.cpp
   PadTiming.cpp
   ShuttleInterTrapZZ.cpp
