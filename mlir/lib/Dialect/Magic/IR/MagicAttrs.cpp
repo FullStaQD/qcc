@@ -89,7 +89,7 @@ LogicalResult TrapAttr::verify(function_ref<InFlightDiagnostic()> emitError, int
 //===----------------------------------------------------------------------===//
 
 LogicalResult DeviceAttr::verify(function_ref<InFlightDiagnostic()> emitError, StringRef name, int64_t timeUnitNs,
-                                 ArrayRef<TrapAttr> traps) {
+                                 ArrayRef<TrapAttr> traps, bool /*canTranscode*/) {
   if (name.empty()) {
     return emitError() << "name must not be empty";
   }

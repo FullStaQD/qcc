@@ -105,6 +105,9 @@ public:
   /// restrict it to the active positions themselves.
   [[nodiscard]] const CouplingMatrix& coupling(TrapId trap, IonCount n) const;
 
+  /// Whether the device can switch ions off and on (`magic.transcode`, exported as `recode` / `decode`).
+  [[nodiscard]] bool canTranscode() const;
+
 private:
   /// The device data and everything derived from it, shared by all copies.
   struct Storage;
