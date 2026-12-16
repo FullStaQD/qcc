@@ -210,6 +210,7 @@ def MagicVerify : Pass<"magic-verify", "mlir::func::FuncOp"> {
       - At most one `magic.init` per function.
       - Every chain holds at most as many ions as its trap's capacity.
       - Only ops with the `Magic_Native` trait remain.
+      - No `magic.transcode` on a device with `can_transcode = false`.
       - At every `shuttle` its two traps have spent the same time: their `delay` ticks since the program start add
         up to the same.
       - Every measurement result is recorded by at most one `qcc.record_int` and used nowhere else, and nothing
