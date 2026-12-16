@@ -102,6 +102,7 @@ builtin.module @jasp_module {
 // CHECK-TXT-NEXT: //     ion-bit map [0, 1, 2, 3],
 // CHECK-TXT-NEXT: //     unused_qubits ().
 // CHECK-TXT-NEXT: // qcc: result_bits = 4
+// CHECK-TXT-NEXT: // qcc: can_transcode = true
 // CHECK-TXT-EMPTY:
 // CHECK-TXT-NEXT: creg c[4];
 // CHECK-TXT-NEXT: qreg q[4];
