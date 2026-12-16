@@ -1,6 +1,6 @@
 // RUN: qcc-opt %s --qcc-attach-device=file=%S/Inputs/device-2x3-no-transcode.mlir --magic-verify --verify-diagnostics
 
-// The device cannot switch ions on and off (`can_transcode = false`).
+// The device cannot switch ions off and on (`can_transcode = false`).
 
 !c = !magic.ion_chain<0, [0:1, 1:1]>
 !ci = !magic.ion_chain<0, [0:1, 1:0]>

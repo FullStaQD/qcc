@@ -1,6 +1,7 @@
 // RUN: qcc-opt %s --magic-legalize-transcodes --split-input-file | FileCheck %s
 
-// `--split-input-file`, because we need different devices and `--qcc-attach-device` would fail on a module that already has one.
+// `--split-input-file`, because we need different devices and `--qcc-attach-device` would fail on a module that
+// already has one.
 
 #trap = #magic.trap<capacity = 3, couplings = [
   dense<0.0> : tensor<1x1xf64>,

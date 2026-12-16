@@ -3,8 +3,8 @@
 // RUN: FileCheck %s --check-prefix=CHECK-TXT < %t.txt
 // RUN: magic-runner --file %t.txt --device %S/Inputs/device-2x3-no-transcode.mlir -s 5 | FileCheck %s --check-prefix=CHECK-SIM
 
-// The device cannot switch ions off and on. All three ions are in trap 0, so during the delay of the CNOT ion 2 is
-// inactive. On a device that can transcode the program has `recode q[2]` ... `decode q[2]` around it. Here
+// The device cannot switch ions off and on. All three ions are in trap 0, so during the delay of the CNOT, ion 2 is
+// inactive. On a device that can transcode, the program has `recode q[2]` ... `decode q[2]` around it. Here
 // `magic-legalize-transcodes` replaces the delay by an echo.
 
 func.func @main() {
