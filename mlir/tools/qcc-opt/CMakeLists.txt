@@ -41,4 +41,7 @@ target_link_libraries(
 
 if(QCC_INCLUDE_TESTS)
   target_link_libraries(qcc-opt PRIVATE QCCTestDialect QCCTestSCDevice)
+  if(QCC_ENABLE_QDMI)
+    target_link_libraries(qcc-opt PRIVATE QCCTestSCDeviceQDMI)
+  endif()
 endif()

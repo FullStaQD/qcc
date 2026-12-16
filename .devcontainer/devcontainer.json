@@ -8,7 +8,8 @@
   "remoteEnv": {
     "UV_PYTHON": "3.14",
     "LIT_BIN": "/usr/local/bin/lit",
-    "MLIR_DIR": "/opt/llvm/lib/cmake/mlir"
+    "MLIR_DIR": "/opt/llvm/lib/cmake/mlir",
+    "qdmi_DIR": "/opt/qdmi/share/cmake/qdmi"
   },
   "customizations": {
     "vscode": {

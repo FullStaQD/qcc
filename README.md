@@ -115,6 +115,20 @@ source. Details on what to do exactly can be found in
 requires `ld.lld` and the HiSEP-Q simulator, see
 [mlir/lib/Target/HiSEPQ/](./mlir/lib/Target/HiSEPQ/README.md#simulating-with-sim_hisepq).
 
+### Importing superconducting devices from QDMI
+
+The import of superconducting devices from [QDMI](https://github.com/Munich-Quantum-Software-Stack/QDMI) is built
+with the cmake option `QCC_ENABLE_QDMI=ON`. It needs QDMI 1.4's headers and CMake package, found through `qdmi_DIR`.
+The dev container has them, and the `dev-qdmi` preset turns the option on:
+
+```shell
+cmake --preset dev-qdmi
+cmake --build build/dev-qdmi --target check-qcc
+```
+
+Outside the dev container, install QDMI as the dev container's [Dockerfile](./.devcontainer/Dockerfile) does and set
+`qdmi_DIR` to `<prefix>/share/cmake/qdmi`. The tests import mock devices, so no QDMI driver is needed.
+
 ---
 
 ## Testing

@@ -29,6 +29,12 @@ else()
   set(QCC_HISEPQ_SIM_TESTS_PY False)
 endif()
 
+if(QCC_ENABLE_QDMI)
+  set(QCC_ENABLE_QDMI_PY True) # for lit config
+else()
+  set(QCC_ENABLE_QDMI_PY False)
+endif()
+
 if(QCC_INCLUDE_UNITTESTS)
   set(QCC_INCLUDE_UNITTESTS_PY True) # for lit config
   configure_lit_site_cfg(

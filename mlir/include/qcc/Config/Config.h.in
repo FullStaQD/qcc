@@ -16,6 +16,8 @@
 // Non-zero when qcc was built with the HiSEP-Q target. Use with `#if QCC_ENABLE_HISEPQ`.
 #cmakedefine01 QCC_ENABLE_HISEPQ
 
+#cmakedefine01 QCC_ENABLE_QDMI
+
 // Non-zero when qcc was built with its tests. Use with `#if QCC_INCLUDE_TESTS`.
 #cmakedefine01 QCC_INCLUDE_TESTS
 

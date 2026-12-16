@@ -38,6 +38,13 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
 
 option(QCC_ENABLE_HISEPQ "Build the HiSEP-Q target" OFF)
 
+# The QDMI device import needs only QDMI's headers: QCC ships no QDMI driver, the program that uses the import links
+# one.
+option(QCC_ENABLE_QDMI "Build the QDMI device import" OFF)
+if(QCC_ENABLE_QDMI)
+  find_package(qdmi 1.4 CONFIG REQUIRED)
+endif()
+
 include(mlir/cmake/SetupMLIR.cmake)
 
 # Like MLIR_INCLUDE_TESTS, this also decides whether tools like qcc-opt register the test dialect.

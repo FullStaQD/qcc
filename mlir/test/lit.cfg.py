@@ -45,6 +45,11 @@ if not config.include_unittests:
 if config.enable_hisepq:
     config.available_features.add("hisepq")
 
+# Gate the QDMI device import tests: only available when qcc was built with
+# QCC_ENABLE_QDMI. Tests opt in via `REQUIRES: qdmi`.
+if config.enable_qdmi:
+    config.available_features.add("qdmi")
+
 # test_exec_root: The root path where tests should be run. It must be the
 # directory of the generated lit.site.cfg.py because lit looks up the site
 # configs of nested suites (`Unit`) relative to it.

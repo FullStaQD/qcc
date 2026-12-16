@@ -77,6 +77,59 @@ jobs:
       llvm-version: 23.1.0
       preset-name: ${{ matrix.preset }}
 
+  # The QDMI device import is optional at build time (QCC_ENABLE_QDMI); the jobs above build without it, this one with
+  # it. Written out, because the reusable workflows have no step to install QDMI.
+  cpp-tests-qdmi:
+    name: 🇨‌ Test 🐧 QDMI
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    runs-on: ubuntu-24.04
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+      CTEST_PARALLEL_LEVEL: 4
+      QDMI_VERSION: 1.4.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up MLIR
+        uses: munich-quantum-software/setup-mlir@3f32263ce571a8b745068980f30f188b6e800763 # v1.4.2
+        with:
+          llvm-version: 23.1.0
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: 3.13
+          activate-environment: true
+          enable-cache: false
+
+      - name: Install Ninja and lit
+        run: |
+          uv tool install ninja
+          uv pip install lit
+          echo "LIT_BIN=$(which lit)" >> "$GITHUB_ENV"
+
+      # As the dev container's Dockerfile does: headers and CMake package only.
+      - name: Install QDMI
+        run: |
+          curl -LsSf "https://github.com/Munich-Quantum-Software-Stack/QDMI/archive/refs/tags/v${QDMI_VERSION}.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP"
+          cmake -S "$RUNNER_TEMP/QDMI-${QDMI_VERSION}" -B "$RUNNER_TEMP/qdmi-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_QDMI_TESTS=OFF -DBUILD_QDMI_EXAMPLES=OFF -DBUILD_QDMI_TEMPLATES=OFF -DBUILD_QDMI_DOCS=OFF
+          cmake --install "$RUNNER_TEMP/qdmi-build" --prefix "$RUNNER_TEMP/qdmi"
+          echo "qdmi_DIR=$RUNNER_TEMP/qdmi/share/cmake/qdmi" >> "$GITHUB_ENV"
+
+      - name: Configure CMake
+        run: cmake --preset release -DQCC_ENABLE_QDMI=ON -Dqdmi_DIR="$qdmi_DIR"
+
+      - name: Build
+        run: cmake --build --preset release
+
+      - name: Test
+        run: ctest --preset release
+
   # This job runs clang-tidy and posts the results as a PR comment
   cpp-linter:
     name: 🇨‌ Lint
@@ -89,8 +142,9 @@ jobs:
       files-changed-only: true
       cpp-linter-extra-args: "-std=c++20"
       # The HiSEP-Q backend does not parse without the HiSEP-Q LLVM fork, which
-      # this job does not have. Likewise the unit tests need LLVM's gtest.
-      cpp-linter-ignore-extra: "mlir/lib/Target/HiSEPQ/**|mlir/unittests/**"
+      # this job does not have. Likewise the unit tests need LLVM's gtest, and
+      # the QDMI device import and its tests need QDMI (see cpp-tests-qdmi).
+      cpp-linter-ignore-extra: "mlir/lib/Target/HiSEPQ/**|mlir/unittests/**|mlir/include/qcc/Dialect/SC/Device/SCDeviceQDMI.h|mlir/lib/Dialect/SC/Device/SCDeviceQDMI.cpp|mlir/test/lib/Dialect/SC/MockQDMI.h|mlir/test/lib/Dialect/SC/MockQDMI.cpp|mlir/test/lib/Dialect/SC/TestSCDeviceQDMI.cpp"
       setup-mlir: true
       llvm-version: 23.1.0
     permissions:
@@ -106,6 +160,7 @@ jobs:
       - cpp-tests-ubuntu
       - cpp-tests-macos
       - cpp-tests-windows
+      - cpp-tests-qdmi
       - cpp-linter
     runs-on: ubuntu-slim
     steps:
@@ -115,7 +170,7 @@ jobs:
           allowed-skips: >-
             ${{
               fromJSON(needs.change-detection.outputs.run-cpp-tests)
-              && '' || 'cpp-tests-ubuntu,cpp-tests-macos,cpp-tests-windows,'
+              && '' || 'cpp-tests-ubuntu,cpp-tests-macos,cpp-tests-windows,cpp-tests-qdmi,'
             }}
             ${{
               fromJSON(needs.change-detection.outputs.run-cpp-linter)

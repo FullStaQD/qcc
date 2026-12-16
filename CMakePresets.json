@@ -43,6 +43,15 @@
       }
     },
     {
+      "name": "dev-qdmi",
+      "inherits": "dev",
+      "displayName": "dev config with the QDMI device import",
+      "cacheVariables": {
+        "QCC_ENABLE_QDMI": "ON",
+        "qdmi_DIR": "$env{qdmi_DIR}"
+      }
+    },
+    {
       "name": "debug",
       "inherits": "base-unix",
       "displayName": "debug config",
@@ -80,6 +89,10 @@
     {
       "name": "dev",
       "configurePreset": "dev"
+    },
+    {
+      "name": "dev-qdmi",
+      "configurePreset": "dev-qdmi"
     },
     {
       "name": "debug",

@@ -9,6 +9,7 @@ config.cmake_build_type = "@CMAKE_BUILD_TYPE@"
 config.qcc_version = "@QCC_VERSION@"
 config.enable_hisepq = @QCC_ENABLE_HISEPQ_PY@
 config.hisepq_sim_tests = @QCC_HISEPQ_SIM_TESTS_PY@
+config.enable_qdmi = @QCC_ENABLE_QDMI_PY@
 config.include_unittests = @QCC_INCLUDE_UNITTESTS_PY@
 config.sim_hisepq_executable = "@QCC_SIM_HISEPQ_EXECUTABLE@"
 
