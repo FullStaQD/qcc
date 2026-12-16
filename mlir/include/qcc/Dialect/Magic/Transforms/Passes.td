@@ -221,7 +221,7 @@ def MagicLegalizeTranscodes : Pass<"magic-legalize-transcodes", "mlir::func::Fun
       The pass needs the device only if the function holds a `magic.transcode`. Then it fails if the module carries
       no device (`qcc.device`). On a device that can transcode it changes nothing. A `magic.active_zz` on a chain with
       inactive ions is an error: its matrix covers only the active ions, so it has to be lowered first
-      (`magic-compile-active-zz-trivially`). Run it after `magic-pad-timing` and before `magic-verify`.
+      (`magic-compile-active-zz-trivially`). Run this pass after `magic-pad-timing` and before `magic-verify`.
 
       Example: `magic-pad-timing` switches both ions of `!c = !magic.ion_chain<0, [0:1, 1:1]>` off for a delay.
 
