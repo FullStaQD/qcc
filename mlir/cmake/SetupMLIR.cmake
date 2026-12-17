@@ -23,8 +23,18 @@ include_directories(${PROJECT_BINARY_DIR}/mlir/include)
 
 # A prebuilt LLVM from utils/provision-llvm-prebuilt comes with a build info. Warn if it is not the release that
 # third-party/llvm/prebuilt.pin pins, e.g. after pulling a new pin. A self-built LLVM has no build info and is not
-# checked.
+# checked. QCC_REQUIRE_PREBUILT_LLVM turns both into errors, so that a build info that is not where we expect it (e.g.
+# after a change of the archive layout) can't silently skip the check.
 set(QCC_LLVM_BUILD_INFO "${LLVM_BINARY_DIR}/qcc-llvm-build-info.txt")
+if(QCC_REQUIRE_PREBUILT_LLVM)
+  set(QCC_LLVM_PIN_MESSAGE_TYPE FATAL_ERROR)
+  if(NOT EXISTS "${QCC_LLVM_BUILD_INFO}")
+    message(FATAL_ERROR "QCC_REQUIRE_PREBUILT_LLVM is ON, but ${QCC_LLVM_BUILD_INFO} does not exist: this is not a "
+                        "prebuilt LLVM from utils/provision-llvm-prebuilt.")
+  endif()
+else()
+  set(QCC_LLVM_PIN_MESSAGE_TYPE WARNING)
+endif()
 if(EXISTS "${QCC_LLVM_BUILD_INFO}")
   set(QCC_LLVM_PIN "${PROJECT_SOURCE_DIR}/third-party/llvm/prebuilt.pin")
   # A new pin re-runs the check.
@@ -39,8 +49,12 @@ if(EXISTS "${QCC_LLVM_BUILD_INFO}")
   string(REGEX REPLACE "^variant: " "" QCC_LLVM_VARIANT "${QCC_LLVM_VARIANT}")
   string(REGEX REPLACE "^TAG=" "" QCC_LLVM_PINNED_TAG "${QCC_LLVM_PINNED_TAG}")
   if(NOT "${QCC_LLVM_TAG}" STREQUAL "${QCC_LLVM_PINNED_TAG}")
-    message(WARNING "The prebuilt LLVM in ${LLVM_BINARY_DIR} is ${QCC_LLVM_TAG}, but third-party/llvm/prebuilt.pin "
-                    "pins ${QCC_LLVM_PINNED_TAG}. " "Replace it with:\n" "  rm -rf -- '${LLVM_BINARY_DIR}'\n"
-                    "  utils/provision-llvm-prebuilt --variant ${QCC_LLVM_VARIANT} --prefix '${LLVM_BINARY_DIR}'")
+    message(
+      ${QCC_LLVM_PIN_MESSAGE_TYPE}
+      "The prebuilt LLVM in ${LLVM_BINARY_DIR} is ${QCC_LLVM_TAG}, but third-party/llvm/prebuilt.pin "
+      "pins ${QCC_LLVM_PINNED_TAG}. "
+      "Replace it with:\n"
+      "  rm -rf -- '${LLVM_BINARY_DIR}'\n"
+      "  utils/provision-llvm-prebuilt --variant ${QCC_LLVM_VARIANT} --prefix '${LLVM_BINARY_DIR}'")
   endif()
 endif()
