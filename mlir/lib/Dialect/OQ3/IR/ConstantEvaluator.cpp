@@ -176,9 +176,16 @@ static ConstantValue applyFloatBinary(BinaryKind kind, const APFloat& a, const A
     return fromBool(order == APFloat::cmpGreaterThan);
   case BinaryKind::Ge:
     return fromBool(order == APFloat::cmpGreaterThan || order == APFloat::cmpEqual);
-  default:
-    llvm_unreachable("not an operator on floats");
+  case BinaryKind::Shl:
+  case BinaryKind::Shr:
+  case BinaryKind::And:
+  case BinaryKind::Or:
+  case BinaryKind::Xor:
+  case BinaryKind::LAnd:
+  case BinaryKind::LOr:
+    break;
   }
+  llvm_unreachable("not an operator on floats");
 }
 
 /// `rotl(value, distance)`, or `rotr` unless `left`. The distance counts modulo the width, and
@@ -202,6 +209,19 @@ public:
   explicit ConstantEvaluator(function_ref<InFlightDiagnostic(Operation*)> emitError) : emitError(emitError) {}
 
   FailureOr<ConstantValue> evaluate(Value value) {
+    // A subexpression that several operators share is evaluated once. Without this, the evaluation of shared
+    // subexpressions (as CSE leaves them) is exponential.
+    if (auto it = known.find(value); it != known.end()) {
+      return it->second;
+    }
+    FailureOr<ConstantValue> result = evaluateUncached(value);
+    if (succeeded(result)) {
+      known.try_emplace(value, *result);
+    }
+    return result;
+  }
+
+  FailureOr<ConstantValue> evaluateUncached(Value value) {
     Operation* op = value.getDefiningOp();
     if (op == nullptr) {
       return fail(op, "not a constant expression");
@@ -276,6 +296,21 @@ public:
     return isSigned ? integer->getSExtValue() : static_cast<int64_t>(integer->getZExtValue());
   }
 
+  FailureOr<int64_t> evaluateSelectionSize(Value index, int64_t size) {
+    if (auto range = dyn_cast_or_null<RangeOp>(index.getDefiningOp())) {
+      FailureOr<RangeSelection> selection = evaluateRangeSelection(range, size);
+      if (failed(selection)) {
+        return failure();
+      }
+      return selection->count;
+    }
+    FailureOr<SmallVector<int64_t>> positions = evaluateSelection(index, size);
+    if (failed(positions)) {
+      return failure();
+    }
+    return static_cast<int64_t>(positions->size());
+  }
+
   FailureOr<SmallVector<int64_t>> evaluateSelection(Value index, int64_t size) {
     SmallVector<int64_t> positions;
     auto addPosition = [&](Operation* op, int64_t position) -> LogicalResult {
@@ -339,7 +374,16 @@ private:
     return getFloatTypeOfWidth(type.getContext(), getWidth(type, anchor)).getFloatSemantics();
   }
 
-  FailureOr<SmallVector<int64_t>> evaluateRange(RangeOp range, int64_t size) {
+  /// The positions that a range selects: `count` positions from `first` on, `step` apart.
+  struct RangeSelection {
+    int64_t first;
+    int64_t step;
+    int64_t count;
+  };
+
+  /// Evaluates the positions that `range` selects from `size` elements, without listing them, so that a slice of a
+  /// huge register costs nothing.
+  FailureOr<RangeSelection> evaluateRangeSelection(RangeOp range, int64_t size) {
     int64_t step = 1;
     if (range.getStep()) {
       FailureOr<int64_t> value = evaluateInt(range.getStep());
@@ -368,17 +412,40 @@ private:
       return failure();
     }
 
-    SmallVector<int64_t> positions;
-    const int64_t first = *start;
-    for (std::optional<int64_t> position = first; position && (step > 0 ? *position <= *stop : *position >= *stop);
-         position = llvm::checkedAdd(*position, step)) {
-      if (*position < 0 || *position >= size) {
-        return fail(range, "index " + Twine(*position) + " is out of range for size " + Twine(size));
-      }
-      positions.push_back(*position);
-    }
-    if (positions.empty()) {
+    // The positions run from `start` towards `stop`, which they do not pass. In 128 bits, nothing overflows. The
+    // positions are within range if the first and the last one are; otherwise the diagnostic names the first one
+    // out of range.
+    const __int128 first = *start;
+    const __int128 distance = step > 0 ? __int128{*stop} - first : first - __int128{*stop};
+    const __int128 stride = step > 0 ? __int128{step} : -__int128{step};
+    if (distance < 0) {
       return fail(range, "the range selects no element");
+    }
+    const __int128 last = step > 0 ? first + (distance / stride * stride) : first - (distance / stride * stride);
+    auto outOfRange = [&](__int128 position) {
+      return fail(range, "index " + Twine(static_cast<int64_t>(position)) + " is out of range for size " + Twine(size));
+    };
+    if (first < 0 || first >= size) {
+      return outOfRange(first);
+    }
+    if (last >= size) {
+      return outOfRange(first + ((((size - 1 - first) / stride) + 1) * stride));
+    }
+    if (last < 0) {
+      return outOfRange(first - (((first / stride) + 1) * stride));
+    }
+    return RangeSelection{.first = *start, .step = step, .count = static_cast<int64_t>((distance / stride) + 1)};
+  }
+
+  FailureOr<SmallVector<int64_t>> evaluateRange(RangeOp range, int64_t size) {
+    FailureOr<RangeSelection> selection = evaluateRangeSelection(range, size);
+    if (failed(selection)) {
+      return failure();
+    }
+    SmallVector<int64_t> positions;
+    positions.reserve(selection->count);
+    for (int64_t i = 0; i < selection->count; ++i) {
+      positions.push_back(selection->first + (i * selection->step));
     }
     return positions;
   }
@@ -546,6 +613,8 @@ private:
   }
 
   function_ref<InFlightDiagnostic(Operation*)> emitError;
+  /// The values evaluated so far.
+  llvm::DenseMap<Value, ConstantValue> known;
   unsigned depth = 0;
   std::optional<DataLayout> dataLayout;
 };
@@ -586,4 +655,9 @@ FailureOr<int64_t> qcc::oq3::evaluateConstantInt(Value value, function_ref<InFli
 FailureOr<SmallVector<int64_t>> qcc::oq3::evaluateSelection(Value index, int64_t size,
                                                             function_ref<InFlightDiagnostic(Operation*)> emitError) {
   return ConstantEvaluator(emitError).evaluateSelection(index, size);
+}
+
+FailureOr<int64_t> qcc::oq3::evaluateSelectionSize(Value index, int64_t size,
+                                                   function_ref<InFlightDiagnostic(Operation*)> emitError) {
+  return ConstantEvaluator(emitError).evaluateSelectionSize(index, size);
 }

@@ -127,13 +127,23 @@ protected:
   /// Evaluates the positions that the index `%result` selects from `size` elements. `body` defines it as an integer,
   /// range or set.
   FailureOr<llvm::SmallVector<int64_t>> select(llvm::StringRef body, llvm::StringRef type, int64_t size) {
-    std::string source;
-    llvm::raw_string_ostream(source) << "module {\n  func.func @f() -> " << type << " {\n"
-                                     << body << "\n  return %result : " << type << "\n  }\n}\n";
-    return evaluateSelection(parse(source, "f"), size);
+    return evaluateSelection(parse(wrapInFunction(body, type), "f"), size);
+  }
+
+  /// Counts the positions that the index `%result` selects from `size` elements, like `select`.
+  FailureOr<int64_t> countSelection(llvm::StringRef body, llvm::StringRef type, int64_t size) {
+    return evaluateSelectionSize(parse(wrapInFunction(body, type), "f"), size);
   }
 
 private:
+  /// A module with the function `@f`, whose body `body` defines the result `%result` of type `type`.
+  static std::string wrapInFunction(llvm::StringRef body, llvm::StringRef type) {
+    std::string source;
+    llvm::raw_string_ostream(source) << "module {\n  func.func @f() -> " << type << " {\n"
+                                     << body << "\n  return %result : " << type << "\n  }\n}\n";
+    return source;
+  }
+
   /// A module with the global constant `@result` of type `type`, whose initializer `body` defines `%result`.
   static std::string wrapInConstant(llvm::StringRef body, llvm::StringRef type, llvm::StringRef moduleAttributes) {
     std::string source;
@@ -913,4 +923,36 @@ TEST_F(ConstantEvaluatorTest, HugeRangeStepStopsAtTheEnd) {
                                                            "!oq3.range", 4);
   ASSERT_TRUE(succeeded(positions));
   EXPECT_THAT(*positions, testing::ElementsAre(0));
+}
+
+TEST_F(ConstantEvaluatorTest, SelectionOfADownwardRange) {
+  FailureOr<llvm::SmallVector<int64_t>> positions = select(R"(
+    %three = oq3.constant #oq3.int<3> : !oq3.int
+    %step = oq3.unary neg %three : !oq3.int
+    %result = oq3.range step %step : !oq3.int
+  )",
+                                                           "!oq3.range", 8);
+  ASSERT_TRUE(succeeded(positions));
+  EXPECT_THAT(*positions, testing::ElementsAre(7, 4, 1));
+}
+
+TEST_F(ConstantEvaluatorTest, SizeOfAHugeRangeIsCounted) {
+  constexpr int64_t size = 4611686018427387904; // 2^62
+  FailureOr<int64_t> count = countSelection(R"(
+    %two = oq3.constant #oq3.int<2> : !oq3.int
+    %result = oq3.range step %two : !oq3.int
+  )",
+                                            "!oq3.range", size);
+  ASSERT_TRUE(succeeded(count));
+  EXPECT_EQ(*count, size / 2);
+}
+
+TEST_F(ConstantEvaluatorTest, SizeOfASetCountsItsElements) {
+  FailureOr<int64_t> count = countSelection(R"(
+    %zero = oq3.constant #oq3.int<0> : !oq3.int
+    %result = oq3.set %zero, %zero : !oq3.int, !oq3.int
+  )",
+                                            "!oq3.set", 4);
+  ASSERT_TRUE(succeeded(count));
+  EXPECT_EQ(*count, 2);
 }

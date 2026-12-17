@@ -195,4 +195,10 @@ mlir::FailureOr<llvm::SmallVector<int64_t>>
 evaluateSelection(mlir::Value index, int64_t size,
                   llvm::function_ref<mlir::InFlightDiagnostic(mlir::Operation*)> emitError = nullptr);
 
+/// Like `evaluateSelection`, but only counts the positions. A range is not listed, so this is cheap for huge
+/// registers.
+mlir::FailureOr<int64_t>
+evaluateSelectionSize(mlir::Value index, int64_t size,
+                      llvm::function_ref<mlir::InFlightDiagnostic(mlir::Operation*)> emitError = nullptr);
+
 } // namespace qcc::oq3
