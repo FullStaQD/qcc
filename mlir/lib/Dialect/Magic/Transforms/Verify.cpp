@@ -24,6 +24,8 @@
 
 #include "llvm/ADT/STLExtras.h"
 
+#include <utility>
+
 using namespace mlir;
 
 namespace qcc::magic {
@@ -36,7 +38,7 @@ namespace {
 /// Checks the whole-program rules of one program (function). Emits a diagnostic for every violation.
 class ProgramVerifier {
 public:
-  ProgramVerifier(func::FuncOp function, const MagicDevice& device) : function(function), device(device) {}
+  ProgramVerifier(func::FuncOp function, MagicDevice device) : function(function), device(std::move(device)) {}
 
   LogicalResult verify() {
     function.walk([&](Operation* op) { verifyOp(op); });
@@ -140,7 +142,7 @@ private:
   }
 
   func::FuncOp function;
-  const MagicDevice& device;
+  MagicDevice device;
   InitOp firstInit;
   bool valid = true;
 };
