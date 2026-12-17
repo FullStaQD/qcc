@@ -70,8 +70,11 @@ tools like `FileCheck` and the gtest library, which `qcc`'s tests need.
 ./utils/provision-llvm-prebuilt --variant assertions --prefix /path/to/qcc-llvm-assertions
 ```
 
-Then configure `qcc` with `-DMLIR_DIR=/path/to/qcc-llvm-assertions/lib/cmake/mlir`. When a new pin comes in (e.g. with
-`git pull`), the next configure of `qcc` warns until you run the script again.
+Then configure `qcc` with `-DMLIR_DIR=/path/to/qcc-llvm-assertions/lib/cmake/mlir`. LLVM doesn't install `llvm-lit`, so
+`qcc`'s tests need `lit` from PyPI on the `PATH`, e.g. `uv tool install lit`.
+
+The script never deletes anything, so it only installs into a directory that doesn't exist yet or is empty. When a new
+pin comes in (e.g. with `git pull`), the next configure of `qcc` warns and shows how to replace your install.
 
 ## Developing QISA backends
 
@@ -107,14 +110,14 @@ use it. To update it:
 
    Without `-f publish=true` the archives only become artifacts of the workflow run.
 
-3. Download the pin of the new release into the PR and check it locally. The summary of the workflow run names the
-   new tag:
+3. Download the pin of the new release into the PR and check it locally by installing it into a new directory. The
+   summary of the workflow run names the new tag:
 
    ```shell
    TAG=<tag of the new release>
    curl -fsSLo third-party/llvm/prebuilt.pin \
      https://github.com/FullStaQD/llvm-build/releases/download/$TAG/$TAG.pin
-   ./utils/provision-llvm-prebuilt
+   ./utils/provision-llvm-prebuilt --prefix /path/to/new/qcc-llvm-assertions
    ```
 
 4. Once CI passes, the PR can merge.

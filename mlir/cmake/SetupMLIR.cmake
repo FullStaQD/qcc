@@ -40,7 +40,7 @@ if(EXISTS "${QCC_LLVM_BUILD_INFO}")
   string(REGEX REPLACE "^TAG=" "" QCC_LLVM_PINNED_TAG "${QCC_LLVM_PINNED_TAG}")
   if(NOT "${QCC_LLVM_TAG}" STREQUAL "${QCC_LLVM_PINNED_TAG}")
     message(WARNING "The prebuilt LLVM in ${LLVM_BINARY_DIR} is ${QCC_LLVM_TAG}, but third-party/llvm/prebuilt.pin "
-                    "pins ${QCC_LLVM_PINNED_TAG}. Install the pinned one with:\n"
-                    "  utils/provision-llvm-prebuilt --variant ${QCC_LLVM_VARIANT} --prefix ${LLVM_BINARY_DIR}")
+                    "pins ${QCC_LLVM_PINNED_TAG}. " "Replace it with:\n" "  rm -rf -- '${LLVM_BINARY_DIR}'\n"
+                    "  utils/provision-llvm-prebuilt --variant ${QCC_LLVM_VARIANT} --prefix '${LLVM_BINARY_DIR}'")
   endif()
 endif()

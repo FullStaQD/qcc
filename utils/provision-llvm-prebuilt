@@ -12,7 +12,7 @@ source "$REPO_ROOT/third-party/llvm/prebuilt.pin"
 
 usage() {
   cat <<EOF
-Usage: ${0##*/} [--variant VARIANT] [--prefix PREFIX] [--force]
+Usage: ${0##*/} [--variant VARIANT] [--prefix PREFIX]
 
 Download the prebuilt LLVM that third-party/llvm/prebuilt.pin pins, verify the archive against its pinned SHA256, and
 install it to PREFIX.
@@ -23,22 +23,20 @@ install it to PREFIX.
 The pin also records the input hash of the release. If the LLVM inputs in third-party/llvm/ have changed since, the pin
 is stale and this fails, see "Updating LLVM" in third-party/llvm/README.md.
 
-Re-running is a no-op while PREFIX holds the pinned release. A new pin (or --force) makes the next run replace PREFIX
-as a whole. Hence PREFIX must not exist yet, be empty, or hold an LLVM installed by this script.
+This never deletes anything, so PREFIX must not exist yet or be an empty directory. Re-running is a no-op while PREFIX
+holds the pinned release. To replace an install, e.g. after a new pin, delete it first.
 
 Configure qcc with -DMLIR_DIR=PREFIX/lib/cmake/mlir to use it.
 
 Options:
   --variant VARIANT  assertions (LLVM with assertions) or release (without). Defaults to assertions.
   --prefix PREFIX    Directory to install into. Defaults to \$HOME/.local/opt/qcc-llvm-VARIANT.
-  --force            Reinstall even if the pinned release is already installed.
   -h, --help         Show this message.
 EOF
 }
 
 VARIANT=assertions
 PREFIX=
-FORCE=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -62,10 +60,6 @@ while [[ $# -gt 0 ]]; do
     ;;
   --prefix=*)
     PREFIX=${1#--prefix=}
-    shift
-    ;;
-  --force)
-    FORCE=true
     shift
     ;;
   *)
@@ -112,19 +106,26 @@ fi
 
 INFO="$PREFIX/qcc-llvm-build-info.txt"
 
-# Skip install if not forced and the build info fits.
-if [[ "$FORCE" == false && -f "$INFO" ]] &&
-  grep -qxF "tag: $TAG" "$INFO" &&
-  grep -qxF "platform: $PLATFORM" "$INFO" &&
-  grep -qxF "variant: $VARIANT" "$INFO"; then
-  echo "$TAG ($VARIANT) already installed at $PREFIX, skipping."
-  exit 0
-fi
-
-# The install below deletes PREFIX: only do that to an earlier install, never to e.g. a mistyped --prefix=$HOME.
-if [[ -e "$PREFIX" && ! -f "$INFO" && -n "$(ls -A -- "$PREFIX")" ]]; then
-  echo "${0##*/}: $PREFIX exists and does not hold a prebuilt LLVM, refusing to replace it." >&2
-  exit 1
+# Only a new or empty PREFIX, so that a mistyped --prefix (e.g. $HOME) can never lose anything.
+if [[ -e "$PREFIX" ]]; then
+  if [[ -f "$INFO" ]] &&
+    grep -qxF "tag: $TAG" "$INFO" &&
+    grep -qxF "platform: $PLATFORM" "$INFO" &&
+    grep -qxF "variant: $VARIANT" "$INFO"; then
+    echo "$TAG ($VARIANT) already installed at $PREFIX, skipping."
+    exit 0
+  fi
+  if [[ ! -d "$PREFIX" || -n "$(ls -A -- "$PREFIX")" ]]; then
+    echo "${0##*/}: $PREFIX exists and is not an empty directory, refusing to install there." >&2
+    # Most likely an earlier install, which the user has to delete. Leave the decision to them, but help.
+    if [[ -f "$INFO" ]]; then
+      echo "It holds another prebuilt LLVM:" >&2
+      sed -n -E 's/^(tag|platform|variant): /  &/p' "$INFO" >&2
+      echo "If you are sure that nothing in it is still needed, delete it and run this script again:" >&2
+      printf '  rm -rf -- %q\n' "$(cd -- "$PREFIX" && pwd)" >&2
+    fi
+    exit 1
+  fi
 fi
 
 # sha256sum on Linux, shasum on macOS. Both print "<sha256>  <file>".
@@ -169,7 +170,10 @@ fi
 # the new headers and libraries. GNU tar and macOS's tar name it differently in long form.
 echo "Unpacking $ARCHIVE.tar.xz"
 tar -x -J -m --no-same-owner -C "$STAGING" -f "$STAGING/$ARCHIVE.tar.xz"
-rm -rf -- "$PREFIX"
+# The move needs PREFIX gone. rmdir only removes it if it is still empty.
+if [[ -d "$PREFIX" ]]; then
+  rmdir -- "$PREFIX"
+fi
 mv -- "$STAGING/$ARCHIVE" "$PREFIX"
 
 PREFIX=$(cd -- "$PREFIX" && pwd)
