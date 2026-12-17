@@ -10,7 +10,8 @@
 !c = !magic.ion_chain<0, [0:1, 1:1, 2:1]>
 !ci = !magic.ion_chain<0, [0:1, 1:0, 2:0]>
 
-// Ion 0 is active, ions 1 and 2 are not: the numbers are 0, 1 and 2, so the echo has N = 4 pieces.
+// Ion 0 is active, ions 1 and 2 are not: they follow rows 0, 1 and 2 of the Hadamard matrix, so the echo has N = 4
+// pieces.
 module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_ns = 1000, traps = [#trap], can_transcode = false>} {
   func.func @one_active_two_inactive() {
     %c0 = magic.init : !c
@@ -139,7 +140,8 @@ module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_n
 !c = !magic.ion_chain<0, [0:1, 1:1]>
 !ci = !magic.ion_chain<0, [0:0, 1:0]>
 
-// No ion is active, as `magic-pad-timing` pads: the numbers are 0 and 1, so the echo has N = 2 pieces.
+// No ion is active, as `magic-pad-timing` pads: the ions follow rows 0 and 1 of the Hadamard matrix, so the echo has
+// N = 2 pieces.
 module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_ns = 1000, traps = [#trap], can_transcode = false>} {
   func.func @no_active_ion() {
     %c0 = magic.init : !c
@@ -173,8 +175,8 @@ module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_n
 !off2 = !magic.ion_chain<0, [0:1, 1:1, 2:0]>
 !off1 = !magic.ion_chain<0, [0:1, 1:0, 2:1]>
 
-// One transcode switches ion 2 on and ion 1 off. The echo follows the activation after it (numbers 0, 1, 0; N = 2):
-// it flips ion 1, not ion 2.
+// One transcode switches ion 2 on and ion 1 off. The echo follows the activation after it (Hadamard rows 0, 1, 0;
+// N = 2): it flips ion 1, not ion 2.
 module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_ns = 1000, traps = [#trap], can_transcode = false>} {
   func.func @merged_transcode() {
     %c0 = magic.init : !c
