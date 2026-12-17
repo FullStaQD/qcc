@@ -171,7 +171,15 @@ Attribute AngleAttr::parse(AsmParser& parser, Type type) {
   if (parser.parseInteger(width) || parser.parseComma()) {
     return {};
   }
+  if (width == 0) {
+    parser.emitError(loc) << "the width of an angle is at least 1";
+    return {};
+  }
   const SMLoc valueLoc = parser.getCurrentLocation();
+  if (succeeded(parser.parseOptionalMinus())) {
+    parser.emitError(valueLoc) << "the value of an angle is not negative";
+    return {};
+  }
   OptionalParseResult result = parser.parseOptionalInteger(value);
   if (!result.has_value() || failed(*result)) {
     parser.emitError(valueLoc) << "expected the value of the angle";
@@ -189,7 +197,7 @@ Attribute AngleAttr::parse(AsmParser& parser, Type type) {
                           << ">', got " << type;
     return {};
   }
-  return getChecked([&] { return parser.emitError(loc); }, parser.getContext(), width, value.zextOrTrunc(width));
+  return get(parser.getContext(), value.zextOrTrunc(width));
 }
 
 void AngleAttr::print(AsmPrinter& printer) const {
@@ -198,12 +206,9 @@ void AngleAttr::print(AsmPrinter& printer) const {
 
 // The signature is generated, so the parameter cannot be taken by reference.
 // NOLINTNEXTLINE(performance-unnecessary-value-param)
-LogicalResult AngleAttr::verify(function_ref<InFlightDiagnostic()> emitError, unsigned width, APInt value) {
-  if (width == 0) {
+LogicalResult AngleAttr::verify(function_ref<InFlightDiagnostic()> emitError, APInt value) {
+  if (value.getBitWidth() == 0) {
     return emitError() << "the width of an angle is at least 1";
-  }
-  if (value.getBitWidth() != width) {
-    return emitError() << "the value of an angle of " << width << " bit(s) is a " << width << "-bit integer";
   }
   return success();
 }

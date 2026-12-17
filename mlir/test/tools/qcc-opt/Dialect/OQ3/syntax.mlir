@@ -55,13 +55,13 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %bits_lit = oq3.constant #oq3.bitstring<"01"> : !oq3.bits<2>
     // CHECK: oq3.constant true
     %true = oq3.constant true
-    // CHECK: oq3.constant 5 : ui8
+    // CHECK: %[[FIVE:.*]] = oq3.constant 5 : ui8
     %five = oq3.constant 5 : ui8
     // CHECK: oq3.constant -5 : si8
     %minus_five = oq3.constant -5 : si8
     // CHECK: oq3.constant 1.500000e+00 : f32
     %f32 = oq3.constant 1.5 : f32
-    // CHECK: oq3.constant #qcc.angle<8, 64> : !qcc.angle<8>
+    // CHECK: %[[QUARTER:.*]] = oq3.constant #qcc.angle<8, 64> : !qcc.angle<8>
     %quarter = oq3.constant #qcc.angle<8, 64> : !qcc.angle<8>
     // CHECK: %[[PI:.*]] = oq3.math_constant pi : !oq3.float
     %pi = oq3.math_constant pi : !oq3.float
@@ -133,6 +133,13 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %mod_call = oq3.builtin_call mod(%x, %y : si32, si32) : si32
     // CHECK: oq3.builtin_call pow(%[[XF]], %[[XF]] : !oq3.float, !oq3.float) : !oq3.float
     %pow_call = oq3.builtin_call pow(%xf, %xf : !oq3.float, !oq3.float) : !oq3.float
+    // A sized angle is scaled by an unsigned integer of its size, and has bitwise operators.
+    // CHECK: oq3.binary mul %[[QUARTER]], %[[FIVE]] : (!qcc.angle<8>, ui8) -> !qcc.angle<8>
+    %scaled = oq3.binary mul %quarter, %five : (!qcc.angle<8>, ui8) -> !qcc.angle<8>
+    // CHECK: oq3.binary shl %[[QUARTER]], %[[ONE]] : (!qcc.angle<8>, !oq3.int) -> !qcc.angle<8>
+    %angle_shl = oq3.binary shl %quarter, %one : (!qcc.angle<8>, !oq3.int) -> !qcc.angle<8>
+    // CHECK: oq3.unary bitnot %[[QUARTER]] : !qcc.angle<8>
+    %angle_bitnot = oq3.unary bitnot %quarter : !qcc.angle<8>
 
     // Statements on classical values.
     // CHECK: oq3.compound_assign add %[[A]], %[[X]] : !qcc.ref<si32>, si32
@@ -161,6 +168,11 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %set = oq3.set %two, %three : !oq3.int, !oq3.int
     // CHECK: oq3.subref %[[BITS8]][%[[SET]]] : !qcc.ref<!oq3.bits<8>>, !oq3.set -> !qcc.ref<!oq3.bits<2>>
     %part = oq3.subref %bits8[%set] : !qcc.ref<!oq3.bits<8>>, !oq3.set -> !qcc.ref<!oq3.bits<2>>
+    // A value may select a bit twice (a reference may not).
+    // CHECK: %[[TWICE:.*]] = oq3.set %[[TWO]], %[[TWO]] : !oq3.int, !oq3.int
+    %twice = oq3.set %two, %two : !oq3.int, !oq3.int
+    // CHECK: oq3.index %[[B8]][%[[TWICE]]] : !oq3.bits<8>, !oq3.set -> !oq3.bits<2>
+    %repeated = oq3.index %b8[%twice] : !oq3.bits<8>, !oq3.set -> !oq3.bits<2>
     // The bits of a sized integer.
     // CHECK: oq3.index %[[X]][%[[TWO]]] : si32, !oq3.int -> !oq3.bit
     %int_bit = oq3.index %x[%two] : si32, !oq3.int -> !oq3.bit

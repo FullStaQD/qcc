@@ -31,12 +31,15 @@ def Qcc_AngleAttr : AttrDef<Qcc_Dialect, "Angle", [TypedAttrInterface]> {
         Example: `#qcc.angle<8, 64>` is π/2 as an 8-bit angle.
     }];
 
-  let parameters = (ins "unsigned":$width,
-                        APIntParameter<"the value, `width` bits wide">:$value);
+  // The bit width of the value is the width of the angle.
+  let parameters = (ins APIntParameter<"the value, as wide as the angle">:$value);
   let hasCustomAssemblyFormat = 1;
   let genVerifyDecl = 1;
   let extraClassDeclaration = [{
-    /// The type `!qcc.angle<width>`.
+    /// The width `n` of the angle.
+    [[nodiscard]] unsigned getWidth() const { return getValue().getBitWidth(); }
+
+    /// The type `!qcc.angle<n>`.
     [[nodiscard]] ::mlir::Type getType() const;
   }];
 }

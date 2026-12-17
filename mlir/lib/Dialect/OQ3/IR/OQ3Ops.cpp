@@ -20,6 +20,7 @@
 #include "mlir/IR/Types.h"
 #include "mlir/IR/Value.h"
 
+#include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/STLExtras.h" // IWYU pragma: keep
 #include "llvm/ADT/StringSwitch.h"
 #include "llvm/Support/InterleavedRange.h"
@@ -150,8 +151,9 @@ LogicalResult QubitDeclOp::verify() {
 }
 
 /// Verifies the type of `value[index]`, where `value` has type `valueType`. Returns the type of the selected part: a
-/// `!oq3.bit` for an integer index, a `!oq3.bits<m>` for a range or a set.
-static FailureOr<Type> verifyBitSelection(Operation* op, Type valueType, Value index) {
+/// `!oq3.bit` for an integer index, a `!oq3.bits<m>` for a range or a set. If `distinct`, a set must not select a bit
+/// twice, as for a reference that is stored through.
+static FailureOr<Type> verifyBitSelection(Operation* op, Type valueType, Value index, bool distinct) {
   std::optional<int64_t> size;
   if (auto bits = dyn_cast<BitsType>(valueType)) {
     size = bits.getSize();
@@ -179,6 +181,14 @@ static FailureOr<Type> verifyBitSelection(Operation* op, Type valueType, Value i
       evaluateSelection(index, *size, [&](Operation*) { return op->emitOpError() << "cannot evaluate the slice: "; });
   if (failed(positions)) {
     return failure();
+  }
+  if (distinct) {
+    llvm::SmallDenseSet<int64_t> seen;
+    for (const int64_t position : *positions) {
+      if (!seen.insert(position).second) {
+        return op->emitOpError() << "selects bit " << position << " twice";
+      }
+    }
   }
   return Type(BitsType::get(context, static_cast<int64_t>(positions->size())));
 }
@@ -216,7 +226,8 @@ LogicalResult DeclareOp::verify() {
 }
 
 LogicalResult SubrefOp::verify() {
-  const FailureOr<Type> selected = verifyBitSelection(*this, getRef().getType().getElementType(), getIndex());
+  const FailureOr<Type> selected =
+      verifyBitSelection(*this, getRef().getType().getElementType(), getIndex(), /*distinct=*/true);
   if (failed(selected)) {
     return failure();
   }
@@ -228,7 +239,7 @@ LogicalResult SubrefOp::verify() {
 }
 
 LogicalResult IndexOp::verify() {
-  const FailureOr<Type> selected = verifyBitSelection(*this, getValue().getType(), getIndex());
+  const FailureOr<Type> selected = verifyBitSelection(*this, getValue().getType(), getIndex(), /*distinct=*/false);
   if (failed(selected)) {
     return failure();
   }
@@ -245,6 +256,7 @@ LogicalResult SetOp::verify() {
   return success();
 }
 
+// TODO: Allow expression statements in the bodies of `def` and `gate` once those exist (PR 4).
 LogicalResult DiscardOp::verify() { return verifyInEntryBody(*this); }
 
 //===----------------------------------------------------------------------===//
@@ -300,7 +312,14 @@ LogicalResult CompoundAssignOp::verify() {
   case BinaryKind::Shl:
   case BinaryKind::Shr:
     break;
-  default:
+  case BinaryKind::LAnd:
+  case BinaryKind::LOr:
+  case BinaryKind::Eq:
+  case BinaryKind::Ne:
+  case BinaryKind::Lt:
+  case BinaryKind::Le:
+  case BinaryKind::Gt:
+  case BinaryKind::Ge:
     return emitOpError() << "'" << stringifyBinaryKind(getKind()) << "' is not a compound assignment operator";
   }
   const Type elementType = getRef().getType().getElementType();
@@ -372,10 +391,16 @@ LogicalResult CastOp::verify() {
     return emitOpError() << "unsupported cast from " << from << " to " << to;
   }
   // An implicit cast is one step of an implicit promotion, or turns one of the integer constants 0 and 1 into a
-  // `bit` or `bool`. Which value is converted is up to the producer of the cast.
-  const bool isBinaryDigit = isIntLike(from) && (isa<BitType>(to) || isBoolType(to));
-  if (getImplicit() && !isImplicitCastSupported(from, to) && !isBinaryDigit) {
+  // `bit` or `bool`. The value is checked when it can be evaluated; otherwise the producer of the cast is trusted.
+  if (!getImplicit() || isImplicitCastSupported(from, to)) {
+    return success();
+  }
+  if (!isIntLike(from) || (!isa<BitType>(to) && !isBoolType(to))) {
     return emitOpError() << "the cast from " << from << " to " << to << " is not implicit";
+  }
+  const FailureOr<int64_t> value = evaluateConstantInt(getInput());
+  if (succeeded(value) && *value != 0 && *value != 1) {
+    return emitOpError() << "only the integers 0 and 1 convert implicitly to " << to << ", got " << *value;
   }
   return success();
 }
@@ -400,7 +425,8 @@ LogicalResult BuiltinCallOp::verify() {
     return emitOpError() << "'" << stringifyBuiltinFunction(getFunction()) << "' has the result type " << expected
                          << ", got " << getType();
   }
-  // 3.2 drops the function `pow` in favor of the operator `**`.
+  // 3.2 drops the function `pow` in favor of the operator `**`: the live spec's release note
+  // `remove-pow-arithmetic-built-in` says it was listed by mistake, and types.rst has a note on it.
   if (getFunction() == BuiltinFunction::Pow) {
     const VersionAttr version = getProgramVersion(*this);
     if (version != nullptr && (version.getMajor() > 3 || (version.getMajor() == 3 && version.getMinor() >= 2))) {

@@ -31,7 +31,7 @@ module attributes {dlti.dl_spec = #dlti.dl_spec<!oq3.int = 32, !oq3.float = 32>}
     %r = oq3.declare "r" : !qcc.ref<!oq3.bit>
     // expected-error @+1 {{the integer literal does not fit into the 32 bits of 'int'}}
     %big = oq3.constant #oq3.int<2147483648> : !oq3.int
-    %b = oq3.cast %big implicit : !oq3.int -> !oq3.bit
+    %b = oq3.cast %big : !oq3.int -> !oq3.bit
     qcc.ref.store %b, %r : !qcc.ref<!oq3.bit>
     return
   }

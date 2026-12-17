@@ -331,13 +331,17 @@ private:
     return success();
   }
 
-  /// A statement may use what is defined before it. A definition may use what is defined before it, and itself.
+  /// A statement may use what is defined before it. A definition may use what is defined before it, and itself
+  /// (a recursive subroutine), except for a constant, whose value would then depend on itself.
   /// Only the position of the statement or definition that contains the use matters.
   LogicalResult verifyDefineBeforeUse() {
     for (const GlobalUse& use : uses) {
       Operation* position = use.anchor;
       if (auto symbol = dyn_cast<SymbolOpInterface>(use.anchor)) {
         if (symbol.getName() == use.name) {
+          if (isa<ConstOp>(use.anchor)) {
+            return use.user->emitOpError() << "uses '@" << use.name << "' in its own initializer";
+          }
           continue;
         }
         position = markers.lookup(symbol.getName());

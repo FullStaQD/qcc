@@ -306,3 +306,8 @@ func.func private @h() attributes {value = #qcc.angle<8, 1> : !qcc.angle<4>}
 
 // expected-error @below {{expected the value of the angle}}
 func.func private @i() attributes {value = #qcc.angle<8, x>}
+
+// -----
+
+// expected-error @below {{the value of an angle is not negative}}
+func.func private @j() attributes {value = #qcc.angle<8, -1>}

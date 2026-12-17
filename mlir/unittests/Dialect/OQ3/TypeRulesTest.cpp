@@ -81,10 +81,16 @@ TEST_F(TypeRulesTest, ImplicitPromotionsAreNotAlwaysOneCast) {
   EXPECT_TRUE(isCastSupported(nativeFloat, angle));
 }
 
-TEST_F(TypeRulesTest, ImplicitCastsDoNotNarrow) {
+TEST_F(TypeRulesTest, ImplicitCastsDoNotNarrowSizedTypes) {
   EXPECT_TRUE(isImplicitCastSupported(si8, si32));
   EXPECT_FALSE(isImplicitCastSupported(si32, si8));
   EXPECT_TRUE(isCastSupported(si32, si8));
   EXPECT_FALSE(isImplicitCastSupported(nativeFloat, si32));
+}
+
+// A native type adapts to any sized one, so that literals take the type of the other operand (`uint[8] + 1`). The
+// type cannot tell a literal from a variable, so a native variable adapts too, which may narrow it.
+TEST_F(TypeRulesTest, NativeTypesAdaptToSizedOnes) {
   EXPECT_TRUE(isImplicitCastSupported(nativeInt, si8));
+  EXPECT_EQ(getCommonType(nativeInt, si8), si8);
 }

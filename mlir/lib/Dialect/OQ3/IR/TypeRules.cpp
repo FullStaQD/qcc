@@ -119,13 +119,27 @@ static Type getAngleQuotientType(AngleType angle) {
   return IntegerType::get(context, angle.getWidth(), IntegerType::Unsigned);
 }
 
-/// Whether `factor` can scale `angle`: an integer of the angle's size, or any native integer.
+/// Whether `factor` can scale `angle`: an unsigned integer of the angle's size (classical.rst, "Angles"), or any
+/// native integer, so that literals such as the `2` in `2 * a` can scale any angle.
 static bool isAngleFactor(AngleType angle, Type factor) {
   if (!isIntLike(factor)) {
     return false;
   }
   const std::optional<int64_t> size = getTypeSize(factor);
-  return !size || (!angle.isUnsized() && std::cmp_equal(*size, angle.getWidth()));
+  if (!size) {
+    return true;
+  }
+  return !angle.isUnsized() && !isSignedIntLike(factor) && std::cmp_equal(*size, angle.getWidth());
+}
+
+/// Whether `type` has a bit representation that the bitwise operators and shifts act on: `bit`, `bit[n]`, an
+/// integer, or a sized angle. Bitwise operators on an unsized angle would depend on a precision that the target
+/// chooses (classical.rst: "with registers of the same size").
+static bool hasBitwiseOperators(Type type) {
+  if (auto angle = dyn_cast<AngleType>(type)) {
+    return !angle.isUnsized();
+  }
+  return isa<BitsType, BitType>(type) || isIntLike(type);
 }
 
 /// Whether `kind` is `==` or `!=`.
@@ -174,27 +188,31 @@ Type qcc::oq3::inferBinaryResultType(BinaryKind kind, Type lhs, Type rhs) {
     return same && (isIntLike(lhs) || isFloatLike(lhs)) ? lhs : Type();
   case BinaryKind::Shl:
   case BinaryKind::Shr:
-    return (isa<BitsType, BitType>(lhs) || isIntLike(lhs) || isAngleLike(lhs)) && isIntLike(rhs) ? lhs : Type();
+    return hasBitwiseOperators(lhs) && isIntLike(rhs) ? lhs : Type();
   case BinaryKind::And:
   case BinaryKind::Or:
   case BinaryKind::Xor:
-    return same && (isa<BitsType, BitType>(lhs) || isIntLike(lhs) || isAngleLike(lhs)) ? lhs : Type();
+    return same && hasBitwiseOperators(lhs) ? lhs : Type();
   case BinaryKind::LAnd:
   case BinaryKind::LOr:
     return same && isBoolType(lhs) ? lhs : Type();
-  default:
-    break;
-  }
-
-  // Comparisons.
-  if (!same) {
+  case BinaryKind::Eq:
+  case BinaryKind::Ne:
+  case BinaryKind::Lt:
+  case BinaryKind::Le:
+  case BinaryKind::Gt:
+  case BinaryKind::Ge: {
+    if (!same) {
+      return {};
+    }
+    const bool comparable = isIntLike(lhs) || isFloatLike(lhs) || isAngleLike(lhs) || isa<BitType, BitsType>(lhs);
+    if ((isOrdering(kind) && comparable) || (isEquality(kind) && (comparable || isBoolType(lhs)))) {
+      return IntegerType::get(context, 1);
+    }
     return {};
   }
-  const bool comparable = isIntLike(lhs) || isFloatLike(lhs) || isAngleLike(lhs) || isa<BitType, BitsType>(lhs);
-  if ((isOrdering(kind) && comparable) || (isEquality(kind) && (comparable || isBoolType(lhs)))) {
-    return IntegerType::get(context, 1);
   }
-  return {};
+  llvm_unreachable("unknown binary operator");
 }
 
 bool qcc::oq3::isUnaryOperandSupported(UnaryKind kind, Type type) {
@@ -202,7 +220,7 @@ bool qcc::oq3::isUnaryOperandSupported(UnaryKind kind, Type type) {
   case UnaryKind::Neg:
     return isIntLike(type) || isFloatLike(type) || isAngleLike(type);
   case UnaryKind::BitNot:
-    return isa<BitType, BitsType>(type) || isIntLike(type) || isAngleLike(type);
+    return hasBitwiseOperators(type);
   case UnaryKind::LogicalNot:
     return isBoolType(type);
   }
@@ -302,6 +320,9 @@ Type qcc::oq3::getCommonType(Type lhs, Type rhs) {
   if (isIntLike(lhs) && isIntLike(rhs)) {
     // A native integer adapts to a sized one, which is the case for all literals. Otherwise the wider type wins, and
     // for the same width the unsigned one, as in C.
+    // The type alone cannot tell a literal from a variable, so this also narrows a native variable: for `int a;
+    // int[8] b;`, `a + b` is an `int[8]`. This is deliberate: the spec gives no rule for mixing unsized and sized
+    // types, and adapting is what literals need (`uint[8] + 1` is a `uint[8]`). The same holds for floats below.
     // The spec follows the C99 integer conversions (types.rst, "Casting specifics").
     const std::optional<int64_t> lhsSize = getTypeSize(lhs);
     const std::optional<int64_t> rhsSize = getTypeSize(rhs);

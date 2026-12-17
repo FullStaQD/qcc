@@ -198,7 +198,7 @@ def OQ3_SubrefOp : OQ3_Op<"subref", [Pure]> {
   let hasVerifier = 1;
 }
 
-def OQ3_ConstOp : OQ3_Op<"const", [Symbol, IsolatedFromAbove, SingleBlock]> {
+def OQ3_ConstOp : OQ3_Op<"const", [Symbol, HasParent<"::mlir::ModuleOp">, IsolatedFromAbove, SingleBlock]> {
   let summary = "global constant";
   let description = [{
         A global `const` declaration. It is a symbol of the module, whose position in the program is marked by an
@@ -368,8 +368,8 @@ def OQ3_BinaryOp : OQ3_Op<"binary", [Pure]> {
 
         - comparisons, which yield `i1`, and take two operands of one type,
         - shifts, whose right operand is an integer,
-        - `**` and `%` on integers, `angle * int`, `int * angle`, `angle / int` (which scale an angle by an integer)
-          and `angle / angle` (which yields an unsigned integer).
+        - `angle * uint`, `uint * angle`, `angle / uint` (which scale an angle by an unsigned integer of its size, or
+          by an unsized integer) and `angle / angle` (which yields an unsigned integer).
 
         Division of integers is integer division. `&&` and `||` only take `i1`.
 

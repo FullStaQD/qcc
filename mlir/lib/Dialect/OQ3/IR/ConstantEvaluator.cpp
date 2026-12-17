@@ -13,6 +13,7 @@
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/Value.h"
 
+#include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/Twine.h"
@@ -269,18 +270,26 @@ private:
 
 } // namespace
 
-bool qcc::oq3::isConstExpression(Value value) {
+/// `isConstExpression`, with the answers for the values seen so far in `known`, so that a subexpression shared by
+/// several operators is visited once.
+static bool isConstExpressionCached(Value value, llvm::DenseMap<Value, bool>& known) {
+  if (auto it = known.find(value); it != known.end()) {
+    return it->second;
+  }
   Operation* op = value.getDefiningOp();
-  if (op == nullptr) {
-    return false;
+  bool result = false;
+  if (isa_and_nonnull<ConstantOp, MathConstantOp, GetConstOp>(op)) {
+    result = true;
+  } else if (isa_and_nonnull<UnaryOp, BinaryOp, CastOp, BuiltinCallOp, IndexOp, RangeOp, SetOp>(op)) {
+    result = llvm::all_of(op->getOperands(), [&](Value operand) { return isConstExpressionCached(operand, known); });
   }
-  if (isa<ConstantOp, MathConstantOp, GetConstOp>(op)) {
-    return true;
-  }
-  if (!isa<UnaryOp, BinaryOp, CastOp, BuiltinCallOp, IndexOp, RangeOp, SetOp>(op)) {
-    return false;
-  }
-  return llvm::all_of(op->getOperands(), [](Value operand) { return isConstExpression(operand); });
+  known[value] = result;
+  return result;
+}
+
+bool qcc::oq3::isConstExpression(Value value) {
+  llvm::DenseMap<Value, bool> known;
+  return isConstExpressionCached(value, known);
 }
 
 FailureOr<ConstantValue> qcc::oq3::evaluateConstant(Value value,

@@ -13,6 +13,7 @@
 
 #include "mlir/Bytecode/BytecodeOpInterface.h" // IWYU pragma: keep
 #include "mlir/IR/Builders.h"                  // IWYU pragma: keep
+#include "mlir/IR/BuiltinOps.h"                // IWYU pragma: keep
 #include "mlir/IR/BuiltinTypes.h"              // IWYU pragma: keep
 #include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/Dialect.h"     // IWYU pragma: keep

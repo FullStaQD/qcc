@@ -674,6 +674,31 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 // -----
 
 module attributes {oq3.version = #oq3.version<3, 1>} {
+  oq3.const @c : !oq3.int {
+    // expected-error @below {{'oq3.get_const' op uses '@c' in its own initializer}}
+    %c = oq3.get_const @c : !oq3.int
+    oq3.yield %c : !oq3.int
+  }
+  func.func @main() attributes {qcc.entry_point} {
+    oq3.defined @c
+    return
+  }
+}
+
+// -----
+
+func.func @f() {
+  // expected-error @below {{'oq3.const' op expects parent op 'builtin.module'}}
+  oq3.const @c : !oq3.int {
+    %lit = oq3.constant #oq3.int<1> : !oq3.int
+    oq3.yield %lit : !oq3.int
+  }
+  return
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
   // expected-error @below {{'oq3.const' op is a global definition, but the entry body has no 'oq3.defined @c' marker for its position}}
   oq3.const @c : !oq3.int {
     %lit = oq3.constant #oq3.int<1> : !oq3.int
@@ -830,6 +855,61 @@ oq3.discard %i : !oq3.int
 %i = oq3.constant #oq3.int<1> : !oq3.int
 // expected-error @below {{'oq3.unary' op cannot apply 'lognot' to '!oq3.int'}}
 %r = oq3.unary lognot %i : !oq3.int
+
+// -----
+
+// An angle is scaled by an unsigned integer of its size (or an unsized integer), not by a signed one.
+func.func @f(%a: !qcc.angle<8>, %s: si8) {
+  // expected-error @below {{'oq3.binary' op cannot apply 'mul' to '!qcc.angle<8>' and 'si8'}}
+  %r = oq3.binary mul %a, %s : (!qcc.angle<8>, si8) -> !qcc.angle<8>
+  return
+}
+
+// -----
+
+// The bitwise operators need the bits of a sized angle.
+func.func @f(%a: !qcc.angle) {
+  // expected-error @below {{'oq3.unary' op cannot apply 'bitnot' to '!qcc.angle'}}
+  %r = oq3.unary bitnot %a : !qcc.angle
+  return
+}
+
+// -----
+
+func.func @f(%a: !qcc.angle) {
+  // expected-error @below {{'oq3.binary' op cannot apply 'and' to '!qcc.angle' and '!qcc.angle'}}
+  %r = oq3.binary and %a, %a : !qcc.angle
+  return
+}
+
+// -----
+
+func.func @f(%a: !qcc.angle, %n: !oq3.int) {
+  // expected-error @below {{'oq3.binary' op cannot apply 'shl' to '!qcc.angle' and '!oq3.int'}}
+  %r = oq3.binary shl %a, %n : (!qcc.angle, !oq3.int) -> !qcc.angle
+  return
+}
+
+// -----
+
+%five = oq3.constant #oq3.int<5> : !oq3.int
+// expected-error @below {{'oq3.cast' op only the integers 0 and 1 convert implicitly to '!oq3.bit', got 5}}
+%r = oq3.cast %five implicit : !oq3.int -> !oq3.bit
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<4>>
+    %zero = oq3.constant #oq3.int<0> : !oq3.int
+    %four = oq3.constant #oq3.int<4> : !oq3.int
+    %last = oq3.unary neg %four : !oq3.int
+    %set = oq3.set %zero, %last : !oq3.int, !oq3.int
+    // expected-error @below {{'oq3.subref' op selects bit 0 twice}}
+    %r = oq3.subref %x[%set] : !qcc.ref<!oq3.bits<4>>, !oq3.set -> !qcc.ref<!oq3.bits<2>>
+    return
+  }
+}
 
 // -----
 
