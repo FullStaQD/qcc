@@ -53,6 +53,6 @@ instead, see [Versioning](#versioning).
 
 ## Dry runs
 
-The release workflow also runs without a tag (but doesn't create a draft release): manually (`gh workflow run
-release.yml --ref main`, or "Run workflow" on the Actions page), and on pushes to `main` that change `third-party/llvm/`
-or `release.yml`.
+The release workflow also runs by hand without a tag: `gh workflow run release.yml --ref main`, or "Run workflow" on the
+Actions page. Such a dry run builds and tests the archives like a release, but doesn't create a draft release. CI
+doesn't build in the release container, so this is the only check of the release build before tagging.

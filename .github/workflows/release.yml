@@ -3,22 +3,8 @@ on:
   push:
     tags:
       - "v*"
-    # A dry run on main when the prebuilt LLVM or this workflow changes: CI builds neither in this container nor with
-    # the release variant on x86_64. The `paths` filter does not apply to tags.
-    branches:
-      - main
-    paths:
-      - third-party/llvm/**
-      - .github/workflows/release.yml
   # A dry run: the archives only become workflow artifacts (no release), the version gets the suffix -dev.
   workflow_dispatch:
-
-# Note on how GitHub groups work (with cancel-in-progress: false): Within each group only one run is active and at most
-# one is waiting. If a third run arrives it replaces the waiting one. Hence release runs (from tags) must be in
-# different groups to not drop a release in case 3 release runs arrive (even if that is unlikely).
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false # A manual run on a tag must not cancel its release run.
 
 permissions:
   contents: read # Needed to fetch code
@@ -57,7 +43,6 @@ jobs:
             suffix=-dev
             version=$project_version$suffix
           fi
-          # The same check as for QCC_VERSION_SUFFIX in CMakeLists.txt, but before the build.
           suffix_regex='^(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
           if [[ $version != "$project_version$suffix" || ! $suffix =~ $suffix_regex ]]; then
             echo "::error::Tag $GITHUB_REF_NAME is not v$project_version or v$project_version-<suffix>, e.g. -alpha.1"
@@ -84,8 +69,7 @@ jobs:
           - arch: aarch64
             runs-on: ubuntu-26.04-arm
     runs-on: ${{ matrix.runs-on }}
-    # The image of the prebuilt LLVM, as named in its qcc-llvm-build-info.txt: qcc links LLVM and libstdc++ statically,
-    # and the libstdc++ of an older GCC may lack symbols that LLVM needs.
+    # Use the same container as the prebuilt LLVM. See its qcc-llvm-build-info.txt.
     container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}:2026.11.07-1
     timeout-minutes: 30 # qcc builds in about 3 minutes here
     env:
