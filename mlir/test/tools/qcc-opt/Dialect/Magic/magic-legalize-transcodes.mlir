@@ -10,8 +10,8 @@
 !c = !magic.ion_chain<0, [0:1, 1:1, 2:1]>
 !ci = !magic.ion_chain<0, [0:1, 1:0, 2:0]>
 
-// Ion 0 is active, ions 1 and 2 are not: they follow rows 0, 1 and 2 of the Hadamard matrix, so the echo has N = 4
-// pieces.
+// Ion 0 is active, ions 1 and 2 are not: they follow rows 0, 1 and 2 of the Hadamard matrix, so the delay is split
+// into N = 4 pieces.
 module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_ns = 1000, traps = [#trap], can_transcode = false>} {
   func.func @one_active_two_inactive() {
     %c0 = magic.init : !c
@@ -97,13 +97,13 @@ module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_n
 !c = !magic.ion_chain<0, [0:1, 1:1, 2:1, 3:1, 4:1]>
 !ci = !magic.ion_chain<0, [0:1, 1:1, 2:0, 3:0, 4:0]>
 
-// Ions 0 and 1 are active, ions 2, 3 and 4 are not. The echo has N = 4 pieces, and each ion follows one row of the
-// 4x4 Hadamard matrix: ions 0 and 1 follow row 0, which never flips, and ions 2, 3 and 4 follow rows 1, 2 and 3. In
-// piece k the ion on row r has the sign (-1)^popcount(r & k), and the pieces run in Gray-code order, k = 0, 1, 3, 2,
-// where consecutive k differ in one bit. So ion 2 has the signs + - - +, ion 3 has + + - - and ion 4 has + - + -. An
-// ion is flipped where its sign changes, and after the last piece if it ends on -: the four flips are on ions 2 and 4,
-// 3 and 4, 2 and 4, and 3 and 4. The signs of each inactive ion sum to zero, and so do the products of any two: no pair
-// with an inactive ion couples. Ions 0 and 1 couple for all 8 ticks.
+// Ions 0 and 1 are active, ions 2, 3 and 4 are not. The delay is split into N = 4 pieces, and each ion follows one
+// row of the 4x4 Hadamard matrix: ions 0 and 1 follow row 0, which never flips, and ions 2, 3 and 4 follow rows 1, 2
+// and 3. In piece k the ion on row r has the sign (-1)^popcount(r & k), and the pieces run in Gray-code order, k = 0,
+// 1, 3, 2, where consecutive k differ in one bit. So ion 2 has the signs + - - +, ion 3 has + + - - and ion 4 has
+// + - + -. An ion is flipped where its sign changes, and after the last piece if it ends on -: the four flips are on
+// ions 2 and 4, 3 and 4, 2 and 4, and 3 and 4. The signs of each inactive ion sum to zero, and so do the products of
+// any two: no pair with an inactive ion couples. Ions 0 and 1 couple for all 8 ticks.
 module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_ns = 1000, traps = [#trap], can_transcode = false>} {
   func.func @two_active_three_inactive() {
     %c0 = magic.init : !c
@@ -140,8 +140,8 @@ module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_n
 !c = !magic.ion_chain<0, [0:1, 1:1]>
 !ci = !magic.ion_chain<0, [0:0, 1:0]>
 
-// No ion is active, as `magic-pad-timing` pads: the ions follow rows 0 and 1 of the Hadamard matrix, so the echo has
-// N = 2 pieces.
+// No ion is active, as `magic-pad-timing` pads: the ions follow rows 0 and 1 of the Hadamard matrix, so the delay is
+// split into N = 2 pieces.
 module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_ns = 1000, traps = [#trap], can_transcode = false>} {
   func.func @no_active_ion() {
     %c0 = magic.init : !c
@@ -175,7 +175,7 @@ module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_n
 !off2 = !magic.ion_chain<0, [0:1, 1:1, 2:0]>
 !off1 = !magic.ion_chain<0, [0:1, 1:0, 2:1]>
 
-// One transcode switches ion 2 on and ion 1 off. The echo follows the activation after it (Hadamard rows 0, 1, 0;
+// One transcode switches ion 2 on and ion 1 off. The split follows the activation after it (Hadamard rows 0, 1, 0;
 // N = 2): it flips ion 1, not ion 2.
 module attributes {qcc.device = #magic.device<name = "no-transcode", time_unit_ns = 1000, traps = [#trap], can_transcode = false>} {
   func.func @merged_transcode() {

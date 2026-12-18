@@ -5,7 +5,7 @@
 
 // The device cannot switch ions off and on. All three ions are in trap 0, so during the delay of the CNOT, ion 2 is
 // inactive. On a device that can transcode, the program has `recode q[2]` ... `decode q[2]` around it. Here
-// `magic-legalize-transcodes` replaces the delay by an echo.
+// `magic-legalize-transcodes` splits the delay into two pieces and flips ion 2 after each.
 
 func.func @main() {
   %q0, %q1, %q2 = qcc.static_ref [0, 1, 2] : !qcc.qubit_ref
