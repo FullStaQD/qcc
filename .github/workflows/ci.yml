@@ -121,7 +121,6 @@ jobs:
           key: ccache-${{ matrix.ccache-key }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-${{ matrix.ccache-key }}-
 
-      # The build directory is short on purpose: sim_hisepq keeps only the last 128 characters of each path argument.
       # QCC_INCLUDE_UNITTESTS=ON fails if the LLVM has no gtest, instead of skipping the unit tests.
       # CMAKE_OSX_DEPLOYMENT_TARGET is the oldest macOS the binaries run on, the same as for the prebuilt LLVM, which qcc
       # links statically. CMake ignores it outside macOS.
@@ -133,7 +132,7 @@ jobs:
           echo "ninja $(ninja --version)"
           ccache --version | head -n 1
           "$CXX" --version | head -n 1
-          cmake --preset release -B build \
+          cmake --preset release \
             -DMLIR_DIR="$LLVM_PREFIX/lib/cmake/mlir" \
             -DQCC_REQUIRE_PREBUILT_LLVM=ON \
             -DQCC_ENABLE_HISEPQ=ON \
@@ -149,13 +148,13 @@ jobs:
         timeout-minutes: 40
         run: |
           ccache -z
-          cmake --build build
+          cmake --build --preset release
 
       # Also builds the unit tests.
       - name: Test qcc
         env:
           LIT_OPTS: --time-tests
-        run: cmake --build build --target check-qcc
+        run: cmake --build --preset release --target check-qcc
 
       # Also after a failed or timed out build, so that a retry picks up from there.
       - name: Show ccache statistics
@@ -194,10 +193,10 @@ jobs:
       - name: Install prebuilt LLVM
         run: ./utils/provision-llvm-prebuilt --variant assertions --prefix "$LLVM_PREFIX"
 
-      # Writes build/compile_commands.json.
+      # Writes build/debug/compile_commands.json.
       - name: Configure qcc
         run: |
-          cmake --preset debug -B build \
+          cmake --preset debug \
             -DMLIR_DIR="$LLVM_PREFIX/lib/cmake/mlir" \
             -DQCC_REQUIRE_PREBUILT_LLVM=ON \
             -DQCC_ENABLE_HISEPQ=ON
@@ -205,8 +204,8 @@ jobs:
       # clang-tidy needs the generated headers, but nothing compiled. mlir-headers doesn't cover the test dialect.
       - name: Generate headers
         run: |
-          cmake --build build --target mlir-headers mlir-generic-headers QCCTestDialectIncGen QCCTestOpsIncGen \
-            mlir/lib/Support/VCSRevision.h
+          cmake --build --preset debug --target mlir-headers mlir-generic-headers QCCTestDialectIncGen \
+            QCCTestOpsIncGen mlir/lib/Support/VCSRevision.h
 
       # Only findings in the changed files themselves count, not those in the headers they include.
       - name: Run clang-tidy
@@ -222,7 +221,7 @@ jobs:
           # The major version of third-party/llvm/base.rev. It doesn't have to match exactly: clang-tidy only parses our
           # code.
           version: 23
-          database: build
+          database: build/debug
           files-changed-only: true
           thread-comments: ${{ github.event_name == 'pull_request' && 'update' }}
           step-summary: true
