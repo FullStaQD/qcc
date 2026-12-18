@@ -65,11 +65,14 @@ If you are using a devcontainer, configure the project like so:
 
 ```shell
  cmake --preset dev
- # You can also override variables, here an example for the case if the lit tool (testing) is not found:
- cmake --preset dev -DLLVM_EXTERNAL_LIT=$(which lit)
+ # You can also override variables, here an example for the case if the lit tool (testing) is not on the PATH:
+ cmake --preset dev -DLLVM_EXTERNAL_LIT=/path/to/lit
 ```
 
 This uses [cmake presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html).
+`dev` and `debug` are for development, `release` is for CI and releases and treats warnings as errors.
+To build it despite warnings, add `--compile-no-warning-as-error` to the configure command.
+qcc has assertions exactly when the LLVM it is built against has them.
 You might want to create your own `CMakeUserPresets.json` (it is under gitignore).
 On the other hand, if you manually installed LLVM and MLIR, run:
 

@@ -155,7 +155,7 @@ public:
 
 private:
   Token makeToken(TokenKind kind, const char* start) const {
-    return Token{.kind = kind, .spelling = llvm::StringRef(start, current - start)};
+    return Token{.kind = kind, .spelling = llvm::StringRef(start, current - start), .message = {}};
   }
   Token makeError(const char* start, llvm::StringRef message) const {
     return Token{.kind = TokenKind::Error, .spelling = llvm::StringRef(start, current - start), .message = message};

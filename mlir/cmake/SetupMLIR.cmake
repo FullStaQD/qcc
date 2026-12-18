@@ -1,13 +1,18 @@
-if(DEFINED ENV{LLVM_EXTERNAL_LIT} AND NOT DEFINED LLVM_EXTERNAL_LIT)
-  set(LLVM_EXTERNAL_LIT
-      $ENV{LLVM_EXTERNAL_LIT}
-      CACHE STRING "")
-endif()
-
 find_package(MLIR REQUIRED CONFIG)
 
 message(STATUS "Using MLIRConfig.cmake in: ${MLIR_DIR}")
 message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
+
+# An LLVM build tree has llvm-lit, which LLVM's CMake functions find on their own. An installed LLVM has none: then lit
+# comes from the PATH, unless LLVM_EXTERNAL_LIT names one.
+if(NOT LLVM_EXTERNAL_LIT AND NOT EXISTS "${LLVM_DEFAULT_EXTERNAL_LIT}")
+  find_program(QCC_LIT_FROM_PATH lit)
+  if(QCC_LIT_FROM_PATH)
+    set(LLVM_EXTERNAL_LIT
+        "${QCC_LIT_FROM_PATH}"
+        CACHE STRING "Command used to spawn lit" FORCE)
+  endif()
+endif()
 
 list(APPEND CMAKE_MODULE_PATH "${MLIR_CMAKE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${LLVM_CMAKE_DIR}")
@@ -16,6 +21,19 @@ include(TableGen)
 include(AddLLVM)
 include(AddMLIR)
 include(${CMAKE_CURRENT_LIST_DIR}/AddQCCDoc.cmake)
+
+# As in MLIR's standalone example, qcc takes over LLVM's build settings: assertions if LLVM has them (this undefines
+# NDEBUG, which CMake defines for all build types but Debug), LLVM's warning flags and more.
+include(HandleLLVMOptions)
+# GCC's uninitialized-use warnings give false positives (e.g. in LLVM's Hashing.h). LLVM's own build turns them off the
+# same way, in llvm/cmake/config-ix.cmake, which is not installed.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 15.0)
+    add_compile_options(-Wno-uninitialized)
+  else()
+    add_compile_options(-Wno-maybe-uninitialized)
+  endif()
+endif()
 
 include_directories(SYSTEM ${LLVM_INCLUDE_DIRS} ${MLIR_INCLUDE_DIRS})
 include_directories(${PROJECT_SOURCE_DIR}/mlir/include)

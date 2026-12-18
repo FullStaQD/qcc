@@ -33,12 +33,14 @@ llvm::ArrayRef<Target> getTargets() {
   static const std::vector<Target> targets = {
       {.name = "qir",
        .description = "QIR (LLVM-based) target",
+       .features = {},
        .cpus = qirCpus,
        .addLoweringPasses =
            [](mlir::PassManager& pm, llvm::ArrayRef<FeatureFlag> /*features*/, unsigned /*numQubitControlLines*/) {
              addLoweringPassesQIR(pm);
              return mlir::success();
            },
+       .emitNative = nullptr,
        .lowersToLLVM = true},
 #if QCC_ENABLE_HISEPQ
       {.name = "hisepq",
@@ -58,9 +60,11 @@ llvm::ArrayRef<Target> getTargets() {
 #endif
       {.name = noTargetName,
        .description = "No QISA: no lowering for control electronics and no code generation",
+       .features = {},
        .cpus = noTargetCpus,
        .addLoweringPasses = [](mlir::PassManager& /*pm*/, llvm::ArrayRef<FeatureFlag> /*features*/,
-                               unsigned /*numQubitControlLines*/) { return mlir::success(); }},
+                               unsigned /*numQubitControlLines*/) { return mlir::success(); },
+       .emitNative = nullptr},
   };
 
   return targets;

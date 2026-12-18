@@ -6,7 +6,6 @@
       "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "MLIR_DIR": "$env{MLIR_DIR}",
         "LLVM_EXTERNAL_LIT": "$env{LIT_BIN}"
       }
     },
@@ -38,8 +37,7 @@
       "inherits": "base-unix",
       "displayName": "dev config",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "LLVM_ENABLE_ASSERTIONS": "ON"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
       }
     },
     {
@@ -47,8 +45,7 @@
       "inherits": "base-unix",
       "displayName": "debug config",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "LLVM_ENABLE_ASSERTIONS": "ON"
+        "CMAKE_BUILD_TYPE": "Debug"
       }
     },
     {
@@ -56,7 +53,8 @@
       "inherits": "base-unix",
       "displayName": "release config",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
       }
     },
     {

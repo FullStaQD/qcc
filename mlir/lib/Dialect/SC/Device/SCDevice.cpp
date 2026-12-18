@@ -110,7 +110,7 @@ SCDevice::Architecture::Architecture(ArchitectureAttr attr)
     pairGates.push_back(gate.getKind());
     PairGate& data = pairGateData.emplace_back();
     data.duration = gate.getDuration();
-    for (const QubitPair pair : gate.getPairs()) {
+    for (const QubitPair& pair : gate.getPairs()) {
       data.listed.insert(pair);
       if (!usable.test(pair.first) || !usable.test(pair.second)) {
         continue;
@@ -122,7 +122,7 @@ SCDevice::Architecture::Architecture(ArchitectureAttr attr)
 
   couplers.assign(coupled.begin(), coupled.end());
   llvm::sort(couplers);
-  for (const QubitPair coupler : couplers) {
+  for (const QubitPair& coupler : couplers) {
     neighbors[coupler.first].push_back(coupler.second);
     neighbors[coupler.second].push_back(coupler.first);
   }

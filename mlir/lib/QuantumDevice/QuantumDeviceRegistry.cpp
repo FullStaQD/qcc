@@ -22,6 +22,7 @@ llvm::ArrayRef<QuantumDeviceKind> getQuantumDeviceKinds() {
           .name = noQuantumDeviceName,
           .description = "No quantum device: no device-specific lowering",
           .addLoweringPasses = [](mlir::PassManager& /*pm*/) {},
+          .emitProgram = nullptr,
       },
       {
           .name = "magic",

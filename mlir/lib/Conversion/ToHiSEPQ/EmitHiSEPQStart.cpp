@@ -18,22 +18,7 @@
 #include "mlir/Pass/Pass.h" // IWYU pragma: keep
 #include "mlir/Support/LogicalResult.h"
 
-#include "llvm/ADT/STLExtras.h"
-
 using namespace mlir;
-
-/// Whether `funcOp` carries the `entry_point` passthrough attribute (for QIR).
-static bool hasQIREntryPointPassthrough(LLVM::LLVMFuncOp funcOp) {
-  auto passthrough = funcOp->getAttrOfType<ArrayAttr>(qcc::passthroughAttrName);
-  if (!passthrough) {
-    return false;
-  }
-
-  return llvm::any_of(passthrough, [](Attribute attr) {
-    auto strAttr = dyn_cast<StringAttr>(attr);
-    return strAttr && strAttr.getValue() == qcc::qirEntryPointPassthrough;
-  });
-}
 
 /// Whether `funcOp` is marked as an entry point.
 static bool isEntryPointFunc(LLVM::LLVMFuncOp funcOp) { return funcOp->hasAttr(qcc::entryPointAttrName); }

@@ -37,7 +37,6 @@
 #include "llvm/IR/LLVMContext.h"
 #include "llvm/IR/Module.h"
 #include "llvm/Support/CommandLine.h"
-#include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/Path.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/SystemUtils.h"
@@ -311,7 +310,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  switch (compileTo) {
+  switch (compileTo.getValue()) {
   case Stage::Mlir:
     if (binary) {
       if (mlir::failed(mlir::writeBytecodeToFile(*module, outFile->os()))) {
@@ -355,8 +354,6 @@ int main(int argc, char** argv) {
       return 1;
     }
     break;
-  default:
-    llvm_unreachable("--compile-to should always have a value (default value if nothing is set explicitly)");
   }
 
   outFile->keep(); // otherwise file gets deleted

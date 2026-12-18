@@ -134,16 +134,8 @@ static Value createPosition(OpBuilder& builder, Location loc, Value index, int64
   return createIndex(builder, loc, value < 0 ? value + size : value);
 }
 
-/// Returns the qubit with position `position` of `qubits`, a qubit or an array of them. A single qubit is the same
-/// for every position, which is how gate calls broadcast.
-static Value getQubitAt(OpBuilder& builder, Location loc, Value qubits, int64_t position) {
-  if (isa<QubitRefType>(qubits.getType())) {
-    return qubits;
-  }
-  return tensor::ExtractOp::create(builder, loc, qubits, createIndex(builder, loc, position));
-}
-
-/// Returns the qubit at the dynamic position `position` of `qubits`, a qubit or an array of them.
+/// Returns the qubit at the dynamic position `position` of `qubits`, a qubit or an array of them. A single qubit is
+/// the same for every position, which is how gate calls broadcast.
 static Value getQubitAt(OpBuilder& builder, Location loc, Value qubits, Value position) {
   if (isa<QubitRefType>(qubits.getType())) {
     return qubits;
