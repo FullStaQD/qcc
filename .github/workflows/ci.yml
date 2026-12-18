@@ -19,7 +19,7 @@ defaults:
     shell: bash
 
 jobs:
-  # Builds qcc against our prebuilt LLVM (see third-party/llvm/README.md) and runs all tests, including HiSEP-Q. qcc has
+  # Builds qcc against our prebuilt LLVM (see third-party/llvm/README.md) and runs all tests. Note that qcc has
   # assertions exactly when the LLVM variant has them.
   cpp-tests:
     name: 🇨‌ Test ${{ matrix.name }}
