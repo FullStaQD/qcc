@@ -2,7 +2,20 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04
 
 # Installs the basic underlying framework
 RUN apt-get -y update && \
-  apt-get install -y --no-install-recommends clang clang-tools clangd lld curl ca-certificates zstd git gcc g++
+  apt-get install -y --no-install-recommends clang clang-tools clangd lld curl ca-certificates xz-utils git gcc g++
+
+# Installs our prebuilt LLVM/MLIR that third-party/llvm/prebuilt.pin pins.
+COPY utils/provision-llvm-prebuilt \
+     utils/llvm-input-hash \
+     /tmp/qcc/utils/
+COPY third-party/llvm/base.rev \
+     third-party/llvm/llvm-cmake-presets.json \
+     third-party/llvm/prebuilt.pin \
+     /tmp/qcc/third-party/llvm/
+COPY third-party/llvm/patches/qisa/ \
+     /tmp/qcc/third-party/llvm/patches/qisa/
+RUN /tmp/qcc/utils/provision-llvm-prebuilt --variant assertions --prefix /opt/llvm && \
+  rm -rf /tmp/qcc
 
 # Copy uv and uvx binaries from the official image and make them accessible to all users
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
@@ -17,7 +30,3 @@ RUN uv tool install cmake && \
   uv tool install lit && \
   uv tool install prek && \
   uv tool install qirrunner
-
-# Downloads and installs a prebuilt LLVM/MLIR toolchain for the current OS and architecture. Uses `zstd`.
-RUN curl -LsSf https://github.com/munich-quantum-software/setup-mlir/releases/latest/download/setup-mlir.sh \
-  | bash -s -- -v 23.1.0 -p /opt/llvm

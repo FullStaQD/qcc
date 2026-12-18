@@ -27,8 +27,8 @@ The tool that is generated is called `qcc-opt`.
 
 ### Option 1: Dev Container (Recommended)
 
-The easiest way to get started is via the provided [devcontainer](https://containers.dev), which automatically installs all dependencies including LLVM/MLIR.
-This requires [docker](https://www.docker.com/) to be installed on the host.
+The easiest way to get started is via the provided [devcontainer](https://containers.dev), which automatically installs
+all dependencies including LLVM/MLIR. This requires [docker](https://www.docker.com/) to be installed on the host.
 Various IDEs support the standard, e.g.:
 
 - vscode: via [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension.
@@ -41,7 +41,10 @@ IDEs and the cli should provide you with a way to choose which config you want t
 
 ### Option 2: Manual Setup
 
-If you prefer to build outside the container, you need LLVM/MLIR version >= [VERSION_USED_BY_DEVCONTAINER_IMAGE](.devcontainer/Dockerfile) installed.
+The main hurdle is LLVM/MLIR. We provide scripts for two ways to get it:
+
+- [Install our prebuilt LLVM](third-party/llvm/README.md#prebuilt-llvm), the simplest way.
+- [Build LLVM from source](third-party/llvm/README.md#build-llvm-from-source).
 
 We also recommend to [install](https://docs.astral.sh/uv/getting-started/installation/) `uv`.
 
