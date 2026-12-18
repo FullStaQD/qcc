@@ -200,31 +200,24 @@ def MagicPadTiming : Pass<"magic-pad-timing", "mlir::func::FuncOp"> {
 }
 
 def MagicLegalizeTranscodes : Pass<"magic-legalize-transcodes", "mlir::func::FuncOp"> {
-  let summary = "Removes the transcodes on a device that cannot transcode, emulating the inactive ions with X flips.";
+  let summary = "Removes the transcodes on a device that cannot transcode, decoupling the inactive ions with X flips.";
 
   let description = [{
-      On a device with `can_transcode = false` no ion can be switched off and on. This pass removes every
-      `magic.transcode` and makes every ion active, in every chain type. It splits each `magic.delay` on a chain with
-      inactive ions into `N` shorter delays, each followed by an X flip (`magic.sym_zxz` with `z = 0`, `x = pi`) of
-      some ions. The split delay has the same effect as the original one. Two ions that were both active couple for
-      the whole delay, as before. A pair with an inactive ion does not couple: the flips reverse the sign of its
-      coupling for exactly half of the time, so it cancels. Every ion is flipped an even number of times, so no flip
-      remains.
+      On a device with `can_transcode = false`, every `magic.delay {ticks = T}` on a chain with `m > 0` inactive ions
+      becomes `D X D X ... D X`:
 
-      With `m` inactive ions in the chain, `N` is the smallest power of two that is at least `m + 1`, or at least `m`
-      if no ion is active. The active ions are never flipped; the flips of the others follow the rows of a Hadamard
-      matrix.
+      - `D` is a `magic.delay` and `X` an X flip (`magic.sym_zxz` with `z = 0`, `x = pi`) of some ions.
+      - There are `N` delays `D`, and their ticks add up to `T`.
+      - `N` is the smallest power of two `>= m + 1`, or `>= m` if no ion is active.
+      - `D X D X ... D X` has the same effect as the original delay if `N` divides `T`. Otherwise some `D` are one tick
+        longer, and pairs whose coupling should cancel may keep some of it. This is accepted without a diagnostic.
 
-      The pieces add up to the length `T` of the delay. If `T` is not a multiple of `N`, they differ by at most one
-      tick, and a pair whose coupling should cancel keeps less than `N` ticks of it. This leftover coupling is
-      accepted without a diagnostic.
+      Afterwards no `magic.transcode` remains, and every ion is active in every chain type. A `magic.active_zz` on a
+      chain with inactive ions is an error: lower it first (`magic-compile-active-zz-trivially`).
 
-      The pass needs the device only if the function holds a `magic.transcode`. Then it fails if the module carries
-      no device (`qcc.device`). On a device that can transcode it changes nothing. A `magic.active_zz` on a chain with
-      inactive ions is an error: its matrix covers only the active ions, so it has to be lowered first
-      (`magic-compile-active-zz-trivially`). Run this pass after `magic-pad-timing` and before `magic-verify`.
+      On a device that can transcode, the pass changes nothing.
 
-      Example: `magic-pad-timing` switches both ions of `!c = !magic.ion_chain<0, [0:1, 1:1]>` off for a delay.
+      Example: `magic-pad-timing` switches both ions of `!c = !magic.ion_chain<0, [0:1, 1:1]>` off for a delay:
 
       ```mlir
       %c1 = magic.transcode %c0 : !c -> !magic.ion_chain<0, [0:0, 1:0]>
@@ -232,7 +225,7 @@ def MagicLegalizeTranscodes : Pass<"magic-legalize-transcodes", "mlir::func::Fun
       %c3 = magic.transcode %c2 : !magic.ion_chain<0, [0:0, 1:0]> -> !c
       ```
 
-      becomes two pieces, with ion 1 flipped for the second half:
+      The pass replaces these three ops with `D X D X` (`N = 2`), which flips ion 1 for the second half:
 
       ```mlir
       %c1 = magic.delay %c0 {ticks = 3} : !c
