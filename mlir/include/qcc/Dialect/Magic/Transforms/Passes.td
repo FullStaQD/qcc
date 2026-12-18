@@ -199,6 +199,45 @@ def MagicPadTiming : Pass<"magic-pad-timing", "mlir::func::FuncOp"> {
   let dependentDialects = ["qcc::magic::MagicDialect"];
 }
 
+def MagicLegalizeTranscodes : Pass<"magic-legalize-transcodes", "mlir::func::FuncOp"> {
+  let summary = "Removes the transcodes on a device that cannot transcode, decoupling the inactive ions with X flips.";
+
+  let description = [{
+      On a device with `can_transcode = false`, every `magic.delay {ticks = T}` on a chain with `m > 0` inactive ions
+      becomes `D X D X ... D X`:
+
+      - `D` is a `magic.delay` and `X` an X flip (`magic.sym_zxz` with `z = 0`, `x = pi`) of some ions.
+      - There are `N` delays `D`, and their ticks add up to `T`.
+      - `N` is the smallest power of two `>= m + 1`, or `>= m` if no ion is active.
+      - `D X D X ... D X` has the same effect as the original delay if `N` divides `T`. Otherwise some `D` are one tick
+        longer, and pairs whose coupling should cancel may keep some of it. This is accepted without a diagnostic.
+
+      Afterwards no `magic.transcode` remains, and every ion is active in every chain type. A `magic.active_zz` on a
+      chain with inactive ions is an error: lower it first (`magic-compile-active-zz-trivially`).
+
+      On a device that can transcode, the pass changes nothing.
+
+      Example: `magic-pad-timing` switches both ions of `!c = !magic.ion_chain<0, [0:1, 1:1]>` off for a delay:
+
+      ```mlir
+      %c1 = magic.transcode %c0 : !c -> !magic.ion_chain<0, [0:0, 1:0]>
+      %c2 = magic.delay %c1 {ticks = 6} : !magic.ion_chain<0, [0:0, 1:0]>
+      %c3 = magic.transcode %c2 : !magic.ion_chain<0, [0:0, 1:0]> -> !c
+      ```
+
+      The pass replaces these three ops with `D X D X` (`N = 2`), which flips ion 1 for the second half:
+
+      ```mlir
+      %c1 = magic.delay %c0 {ticks = 3} : !c
+      %c2 = magic.sym_zxz %c1 ions [1] {z = [0.0], x = [3.1416]} : !c
+      %c3 = magic.delay %c2 {ticks = 3} : !c
+      %c4 = magic.sym_zxz %c3 ions [1] {z = [0.0], x = [3.1416]} : !c
+      ```
+  }];
+
+  let dependentDialects = ["qcc::magic::MagicDialect"];
+}
+
 def MagicVerify : Pass<"magic-verify", "mlir::func::FuncOp"> {
   let summary = "Checks the magic rules that no single op can check.";
 
@@ -210,6 +249,7 @@ def MagicVerify : Pass<"magic-verify", "mlir::func::FuncOp"> {
       - At most one `magic.init` per function.
       - Every chain holds at most as many ions as its trap's capacity.
       - Only ops with the `Magic_Native` trait remain.
+      - No `magic.transcode` on a device with `can_transcode = false`.
       - At every `shuttle` its two traps have spent the same time: their `delay` ticks since the program start add
         up to the same.
       - Every measurement result is recorded by at most one `qcc.record_int` and used nowhere else, and nothing

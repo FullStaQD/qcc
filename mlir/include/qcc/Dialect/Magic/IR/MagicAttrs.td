@@ -62,6 +62,8 @@ def Magic_DeviceAttr : Magic_Attr<"Device", "device", [QCC_DeviceAttrInterface]>
         - `name`: a human-readable name.
         - `time_unit_ns`: the base unit of a `magic.delay` in nanoseconds; delays are integer multiples of it.
         - `traps`: one `#magic.trap` per trap.
+        - `can_transcode`: whether the device can switch ions off and on (`magic.transcode`); default `true`, which is
+          not printed.
 
         Passes and the exporter read it through the `MagicDevice` C++ class rather than through the attribute directly.
 
@@ -74,7 +76,8 @@ def Magic_DeviceAttr : Magic_Attr<"Device", "device", [QCC_DeviceAttrInterface]>
   let parameters = (ins
     StringRefParameter<"human-readable device name">:$name,
     "int64_t":$time_unit_ns,
-    QCC_ArrayRefParameter<"::qcc::magic::TrapAttr", "the traps, index = trap id">:$traps
+    QCC_ArrayRefParameter<"::qcc::magic::TrapAttr", "the traps, index = trap id">:$traps,
+    DefaultValuedParameter<"bool", "true", "whether the device can switch ions off and on">:$can_transcode
   );
 
   let assemblyFormat = "`<` struct(params) `>`";

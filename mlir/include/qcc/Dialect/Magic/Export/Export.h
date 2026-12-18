@@ -17,7 +17,8 @@
 namespace qcc::magic {
 
 /// Prints the magic program of `module` to `os` in the text format the device takes today: a header that describes the
-/// traps and the result bits, one statement per native instruction, and the measurement of every ion at the end.
+/// traps, the result bits and whether the device can transcode, one statement per native instruction, and the
+/// measurement of every ion at the end.
 ///
 /// This is a plain translation of a finished program. The module carries the device (`qcc.device`) and holds exactly
 /// one entry point (`qcc.entry_point`): the program, a function with a `magic.init` that passed `magic-verify`. Other

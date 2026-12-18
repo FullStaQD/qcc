@@ -24,6 +24,8 @@
 
 #include "llvm/ADT/STLExtras.h"
 
+#include <utility>
+
 using namespace mlir;
 
 namespace qcc::magic {
@@ -36,7 +38,7 @@ namespace {
 /// Checks the whole-program rules of one program (function). Emits a diagnostic for every violation.
 class ProgramVerifier {
 public:
-  explicit ProgramVerifier(func::FuncOp function) : function(function) {}
+  ProgramVerifier(func::FuncOp function, MagicDevice device) : function(function), device(std::move(device)) {}
 
   LogicalResult verify() {
     function.walk([&](Operation* op) { verifyOp(op); });
@@ -72,6 +74,10 @@ private:
     }
     if (isa<qcc::RecordMemRefOp>(op)) {
       op->emitOpError() << "is not supported: a program records its measurements one by one";
+      valid = false;
+    }
+    if (isa<TranscodeOp>(op) && !device.canTranscode()) {
+      op->emitOpError() << "is not supported by the device: it has can_transcode = false";
       valid = false;
     }
 
@@ -136,6 +142,7 @@ private:
   }
 
   func::FuncOp function;
+  MagicDevice device;
   InitOp firstInit;
   bool valid = true;
 };
@@ -155,8 +162,8 @@ protected:
     }
 
     // The lookup checks that the program fits the device: the traps exist and no chain exceeds its capacity.
-    if (failed(MagicDevice::fromParentModuleChecked(function, getArgument())) ||
-        failed(ProgramVerifier(function).verify())) {
+    const FailureOr<MagicDevice> device = MagicDevice::fromParentModuleChecked(function, getArgument());
+    if (failed(device) || failed(ProgramVerifier(function, *device).verify())) {
       return signalPassFailure();
     }
   }

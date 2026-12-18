@@ -52,6 +52,9 @@ static constexpr llvm::StringLiteral nativeGatesInclude = "include \"qsea_native
 /// Start of the header line that tells how many bits of `c` are results of the program, see `exportProgram`.
 static constexpr llvm::StringLiteral resultBitsDirective = "// qcc: result_bits = ";
 
+/// Start of the header line that tells whether the device can switch ions off and on, see `exportProgram`.
+static constexpr llvm::StringLiteral canTranscodeDirective = "// qcc: can_transcode = ";
+
 /// `value` as a plain decimal: the shortest one that reads back as the same value, never in scientific notation.
 static std::string toDecimal(double value) {
   // Long enough for every double in fixed notation.
@@ -271,7 +274,8 @@ private:
     os << "),\n//     ion-bit map [";
     llvm::interleaveComma(bitOfIon, os);
     os << "],\n//     unused_qubits ().\n";
-    os << resultBitsDirective << numProgramBits << "\n\n";
+    os << resultBitsDirective << numProgramBits << "\n";
+    os << canTranscodeDirective << (device.canTranscode() ? "true" : "false") << "\n\n";
     os << "creg c[" << numIons() << "];\n";
     os << "qreg q[" << numIons() << "];\n";
   }

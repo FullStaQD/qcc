@@ -69,6 +69,7 @@ module attributes {qcc.device = #magic.device<name = "three-trap-3x3", time_unit
 // CHECK-NEXT: //     ion-bit map [1, 5, 0, 2, 3, 4],
 // CHECK-NEXT: //     unused_qubits ().
 // CHECK-NEXT: // qcc: result_bits = 5
+// CHECK-NEXT: // qcc: can_transcode = true
 // CHECK-EMPTY:
 // CHECK-NEXT: creg c[6];
 // CHECK-NEXT: qreg q[6];
