@@ -31,7 +31,7 @@ the alpha wording from `utils/release/archive-readme.md` and `utils/release/rele
 1. In a PR, decide on `VERSION` (see [Versioning](#versioning)) and update the release files under `utils/release/` if
    necessary.
 2. Check that CI passed on the commit you want to release.
-3. Optionally, do a [dry run](#dry-runs). It also warms the LLVM cache for the release.
+3. Optionally, do a [dry run](#dry-runs).
 4. Tag the commit and push the tag:
 
    ```sh
@@ -54,5 +54,5 @@ instead, see [Versioning](#versioning).
 ## Dry runs
 
 The release workflow also runs without a tag (but doesn't create a draft release): manually (`gh workflow run
-release.yml --ref main`, or "Run workflow" on the Actions page), on pushes to `main` that change `third-party/llvm/` or
-`release.yml`, and twice a week on a schedule. The scheduled runs keep the LLVM cache of `main` from being evicted.
+release.yml --ref main`, or "Run workflow" on the Actions page), and on pushes to `main` that change `third-party/llvm/`
+or `release.yml`.
