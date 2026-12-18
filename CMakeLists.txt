@@ -38,6 +38,9 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
 
 option(QCC_ENABLE_HISEPQ "Build the HiSEP-Q target" OFF)
 
+# Useful for CI:
+option(QCC_REQUIRE_PREBUILT_LLVM "Fail unless LLVM is the prebuilt one that third-party/llvm/prebuilt.pin pins" OFF)
+
 include(mlir/cmake/SetupMLIR.cmake)
 
 # Like MLIR_INCLUDE_TESTS, this also decides whether tools like qcc-opt register the test dialect.
