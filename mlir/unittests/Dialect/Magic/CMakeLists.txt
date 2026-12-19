@@ -1,0 +1,2 @@
+add_qcc_unittest(QCCMagicTransformsTests LegalizeTranscodesTest.cpp)
+target_link_libraries(QCCMagicTransformsTests PRIVATE QCCMagicTransforms)

@@ -7,6 +7,8 @@
 //
 // ===----------------------------------------------------------------------===//
 
+#include "qcc/Dialect/Magic/Transforms/LegalizeTranscodes.h"
+
 #include "qcc/Dialect/Magic/Device/MagicDevice.h"
 #include "qcc/Dialect/Magic/IR/Magic.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h" // IWYU pragma: keep
@@ -37,53 +39,20 @@ namespace qcc::magic {
 #define GEN_PASS_DEF_MAGICLEGALIZETRANSCODES
 #include "qcc/Dialect/Magic/Transforms/Passes.h.inc"
 
-namespace {
-
-/// One piece of a split delay: a `magic.delay` of `ticks`, then a flip of the ions `flips` (by id, not position): one
-/// `magic.sym_zxz` with z = 0, x = pi. No flip if `flips` is empty.
-struct DelayPiece {
-  Ticks ticks = 0;
-  SmallVector<int64_t> flips;
-};
-
-} // namespace
-
-/// Per ion of `chain`, by position, the index of the row of the Hadamard matrix that it follows in a split delay (see
+/// Per slot of `slots`, the index of the row of the Hadamard matrix that its ion follows in a split delay (see
 /// `planSplit`): row 0 for the active ions, rows 1, 2, ... for the inactive ions. The matrix is N x N, with N the
 /// smallest power of two above the largest row, and the delay is split into N pieces. With no active ion, row 0 is
 /// free, so the inactive ions take rows 0, 1, 2, ...; that can halve N.
 ///
 /// Example 1: ions 0 to 4 (active, inactive, active, inactive, inactive) get the rows 0, 1, 0, 2, 3, so N = 4.
 /// Example 2: ions 0, 1 (inactive, inactive) get the rows 0, 1, so N = 2 (rows 1, 2 would need N = 4).
-static SmallVector<int64_t> hadamardRows(IonChainType chain) {
-  int64_t next = chain.getNumActiveIons() > 0 ? 1 : 0;
-  return llvm::map_to_vector(chain.getSlots(), [&](IonSlot slot) { return slot.active ? int64_t{0} : next++; });
+static SmallVector<int64_t> hadamardRows(ArrayRef<IonSlot> slots) {
+  int64_t next = llvm::any_of(slots, [](IonSlot slot) { return slot.active; }) ? 1 : 0;
+  return llvm::map_to_vector(slots, [&](IonSlot slot) { return slot.active ? int64_t{0} : next++; });
 }
 
-/// Plans the split of a delay of `ticks` on `chain`, which holds inactive ions: N pieces in Gray-code order, with N
-/// as defined in `hadamardRows`. If N does not divide `ticks`, the first `ticks % N` pieces are one tick longer.
-///
-/// In every piece each ion has a sign: + normally, - while it is flipped. A flip reverses the sign of the coupling of
-/// that ion to every other ion, so the coupling of two ions counts positive in the pieces where their signs agree and
-/// negative where they differ. It cancels if the two signs agree in exactly half of the pieces; if the pieces differ by
-/// a tick, a little of it may be left.
-///
-/// The rows of the N x N Hadamard matrix H[r][k] = (-1)^popcount(r & k) (Sylvester's construction, which needs N to be
-/// a power of two) have that property: any two different rows agree in exactly half of their entries. So each ion
-/// follows one row r (see `hadamardRows`): in piece k its sign is H[r][k]. The active ions share row 0, which is all +:
-/// they are never flipped and couple throughout, as without the split. Each inactive ion has a row of its own, so its
-/// coupling to every other ion cancels.
-///
-/// The order of the pieces does not matter for the cancellation; it only decides how many ions are flipped after each
-/// piece. Here the pieces run in Gray-code order of k, in which consecutive k differ in one bit, and after the last
-/// piece k returns to 0, so that no ion stays flipped. Then the flip after a piece acts on exactly the ions whose row r
-/// has the changing bit set. In another order, k could change in several bits, and an ion would be flipped if its row
-/// has an odd number of them set; that could mean more flips.
-///
-/// This is the scheme with Hadamard matrices of D. W. Leung et al., "Efficient implementation of coupled logic gates
-/// for quantum computation", Phys. Rev. A 61, 042310 (2000), https://doi.org/10.1103/PhysRevA.61.042310.
-static SmallVector<DelayPiece> planSplit(IonChainType chain, Ticks ticks) {
-  const SmallVector<int64_t> rows = hadamardRows(chain);
+SmallVector<DelayPiece> planSplit(ArrayRef<IonSlot> slots, Ticks ticks) {
+  const SmallVector<int64_t> rows = hadamardRows(slots);
   const auto numPieces = static_cast<int64_t>(llvm::PowerOf2Ceil(*llvm::max_element(rows) + 1));
   auto gray = [](int64_t i) { return i ^ (i >> 1); };
 
@@ -94,7 +63,7 @@ static SmallVector<DelayPiece> planSplit(IonChainType chain, Ticks ticks) {
     // The `i`-th piece in time is the piece `k = gray(i)`. `changingBit` is the one bit in which `k` and the next k
     // differ (XOR; the next k is 0 after the last piece). The ions whose row has that bit set are flipped.
     const int64_t changingBit = gray(i) ^ (i + 1 < numPieces ? gray(i + 1) : 0);
-    for (auto [slot, row] : llvm::zip_equal(chain.getSlots(), rows)) {
+    for (auto [slot, row] : llvm::zip_equal(slots, rows)) {
       if ((row & changingBit) != 0) {
         piece.flips.push_back(slot.ion);
       }
@@ -178,7 +147,7 @@ protected:
       if (auto delay = dyn_cast<DelayOp>(op)) {
         const IonChainType chain = delay.getChainIn().getType();
         if (chain.getNumActiveIons() < chain.getNumIons()) {
-          splits.emplace_back(delay, planSplit(chain, static_cast<Ticks>(delay.getTicks())));
+          splits.emplace_back(delay, planSplit(chain.getSlots(), static_cast<Ticks>(delay.getTicks())));
         }
       }
       if (auto transcode = dyn_cast<TranscodeOp>(op)) {
