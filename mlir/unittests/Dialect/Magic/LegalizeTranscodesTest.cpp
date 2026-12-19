@@ -63,18 +63,6 @@ static std::string formatSplit(llvm::ArrayRef<DelayPiece> pieces) {
 // Tests
 //===----------------------------------------------------------------------===//
 
-TEST(PlanSplitTest, FlipsUseIonIds) {
-  // No ion is at the position of its id, so that a mix-up of the two fails: the flips are by id. Ions 3 and 4 are
-  // active: they share row 0 and are never flipped. Ions 0, 1 and 2 follow the rows 1, 2 and 3, so N = 4. The pieces
-  // run in the Gray-code order k = 0, 1, 3, 2, back to 0, so the changing bits are 1, 2, 1, 2: bit 1 flips ions 0 and 2
-  // (rows 1 and 3), bit 2 flips ions 1 and 2 (rows 2 and 3).
-  const llvm::SmallVector<IonSlot> slots{
-      {.ion = 3, .active = true},  {.ion = 4, .active = true},  {.ion = 0, .active = false},
-      {.ion = 1, .active = false}, {.ion = 2, .active = false},
-  };
-  EXPECT_EQ(formatSplit(planSplit(slots, 8)), "2:[0,2] 2:[1,2] 2:[0,2] 2:[1,2]");
-}
-
 TEST(PlanSplitTest, Activations) {
   const std::vector<std::tuple<std::string, Ticks, std::string>> cases{
       {"0", 16, "16:[]"},
@@ -89,4 +77,16 @@ TEST(PlanSplitTest, Activations) {
     const llvm::SmallVector<IonSlot> slots = makeSlots(activation);
     EXPECT_EQ(formatSplit(planSplit(slots, ticks)), expected);
   }
+}
+
+TEST(PlanSplitTest, FlipsUseIonIds) {
+  // No ion is at the position of its id, so that a mix-up of the two fails: the flips are by id. Ions 3 and 4 are
+  // active: they share row 0 and are never flipped. Ions 0, 1 and 2 follow the rows 1, 2 and 3, so N = 4. The pieces
+  // run in the Gray-code order k = 0, 1, 3, 2, back to 0, so the changing bits are 1, 2, 1, 2: bit 1 flips ions 0 and 2
+  // (rows 1 and 3), bit 2 flips ions 1 and 2 (rows 2 and 3).
+  const llvm::SmallVector<IonSlot> slots{
+      {.ion = 3, .active = true},  {.ion = 4, .active = true},  {.ion = 0, .active = false},
+      {.ion = 1, .active = false}, {.ion = 2, .active = false},
+  };
+  EXPECT_EQ(formatSplit(planSplit(slots, 8)), "2:[0,2] 2:[1,2] 2:[0,2] 2:[1,2]");
 }
