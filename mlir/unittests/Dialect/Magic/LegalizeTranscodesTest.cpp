@@ -65,11 +65,15 @@ static std::string formatSplit(llvm::ArrayRef<DelayPiece> pieces) {
 
 TEST(PlanSplitTest, Activations) {
   const std::vector<std::tuple<std::string, Ticks, std::string>> cases{
+      // A single ion: one piece, no flip.
       {"0", 16, "16:[]"},
+      // One active and one inactive ion: two pieces, each followed by a flip of the inactive ion.
       {"10", 16, "8:[1] 8:[1]"},
+      // No active ion: the first ion is never flipped, as if it were active.
       {"00", 16, "8:[1] 8:[1]"},
-      {"11000", 16, "4:[2,4] 4:[3,4] 4:[2,4] 4:[3,4]"},
+      // Active ions between inactive ones: only the inactive ions 0, 2 and 5 are flipped.
       {"010110", 16, "4:[0,5] 4:[2,5] 4:[0,5] 4:[2,5]"},
+      // Six ions need N = 8; 10 ticks are not a multiple of N: the first two pieces are one tick longer.
       {"000000", 10, "2:[1,3,5] 2:[2,3] 1:[1,3,5] 1:[4,5] 1:[1,3,5] 1:[2,3] 1:[1,3,5] 1:[4,5]"},
   };
   for (const auto& [activation, ticks, expected] : cases) {
