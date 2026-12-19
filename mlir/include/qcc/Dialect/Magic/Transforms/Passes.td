@@ -200,9 +200,11 @@ def MagicPadTiming : Pass<"magic-pad-timing", "mlir::func::FuncOp"> {
 }
 
 def MagicLegalizeTranscodes : Pass<"magic-legalize-transcodes", "mlir::func::FuncOp"> {
-  let summary = "Removes the transcodes on a device that cannot transcode, decoupling the inactive ions with X flips.";
+  let summary = "On a device that cannot transcode this pass removes the transcodes, decoupling the inactive ions with X flips.";
 
   let description = [{
+      On a device with `can_transcode = true`, the pass changes nothing.
+
       On a device with `can_transcode = false`, every `magic.delay {ticks = T}` on a chain with `m > 0` inactive ions
       becomes `D X D X ... D X`:
 
@@ -214,8 +216,6 @@ def MagicLegalizeTranscodes : Pass<"magic-legalize-transcodes", "mlir::func::Fun
 
       Afterwards no `magic.transcode` remains, and every ion is active in every chain type. A `magic.active_zz` on a
       chain with inactive ions is an error: lower it first (`magic-compile-active-zz-trivially`).
-
-      On a device that can transcode, the pass changes nothing.
 
       Example: `magic-pad-timing` switches both ions of `!c = !magic.ion_chain<0, [0:1, 1:1]>` off for a delay:
 
