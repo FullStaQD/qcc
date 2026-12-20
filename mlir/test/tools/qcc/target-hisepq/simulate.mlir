@@ -3,15 +3,17 @@
 // Full HiSEP-Q integration test: compile, link, convert to a memory image, then actually execute that image on the
 // prebuilt RTL testbench.
 
-// RUN: qcc --target=hisepq --compile-to=native --binary %s -o %t.o
-// RUN: ld.lld -T %project_source_dir/mlir/lib/Target/HiSEPQ/Scripts/hisepq.ld %t.o -o %t.elf
-// RUN: hisepq-elf2mem %t.elf -o %t.mem
-// RUN: sim_hisepq +MEM_FILE=%t.mem > %t.log
+// sim_hisepq keeps only the last 128 characters of a path, hence the relative paths.
+// RUN: rm -rf %t && mkdir %t && cd %t
+// RUN: qcc --target=hisepq --compile-to=native --binary %s -o prog.o
+// RUN: ld.lld -T %project_source_dir/mlir/lib/Target/HiSEPQ/Scripts/hisepq.ld prog.o -o prog.elf
+// RUN: hisepq-elf2mem prog.elf -o prog.mem
+// RUN: sim_hisepq +MEM_FILE=prog.mem > sim.log
 
 // Split checks into three stages for readability.
-// RUN: FileCheck --check-prefix=CHECK-ISSUE --input-file=%t.log %s
-// RUN: FileCheck --check-prefix=CHECK-STREAM --input-file=%t.log %s
-// RUN: FileCheck --check-prefix=CHECK-AWG --input-file=%t.log %s
+// RUN: FileCheck --check-prefix=CHECK-ISSUE --input-file=sim.log %s
+// RUN: FileCheck --check-prefix=CHECK-STREAM --input-file=sim.log %s
+// RUN: FileCheck --check-prefix=CHECK-AWG --input-file=sim.log %s
 
 // ISSUE Stage: Ibex decodes classical and quantum instructions and hands over the vector and quantum ones to the
 // vector coprocessor (vproc).

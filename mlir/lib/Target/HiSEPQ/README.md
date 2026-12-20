@@ -43,6 +43,9 @@ Our tests use these plusargs:
 - `+MEASURE_FILE=<file>`: one value per measurement instead, in the format below.
 - `+AWG_EXPECT=<file>`: the pulses the run must send, in the format below.
 
+The testbench keeps only the last 128 characters of a file path, so a longer path fails to open. Our tests therefore
+run in a directory of their own and pass relative paths.
+
 The run ends with `RESULT : PASS`, or with `RESULT : FAIL` and a nonzero exit code, for example when `+MEASURE_FILE`
 runs out of lines or the pulses don't match `+AWG_EXPECT`. A run that executes nothing fails after a timeout.
 

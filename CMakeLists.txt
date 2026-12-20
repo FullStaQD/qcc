@@ -26,6 +26,10 @@ if(NOT DEFINED CMAKE_CXX_STANDARD OR CMAKE_CXX_STANDARD LESS 20)
       CACHE STRING "C++ standard to conform to")
 endif()
 
+# qcc uses no C++20 modules. Scanning for them costs an extra step per source file, and the module flags it adds to the
+# compile commands keep ccache from caching GCC builds and clang-tidy from working without a build.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
 # Generate compile_commands.json to make it easier to work with clang based tools
 set(CMAKE_EXPORT_COMPILE_COMMANDS
     ON
