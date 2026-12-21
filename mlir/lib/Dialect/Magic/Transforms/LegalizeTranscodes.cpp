@@ -46,15 +46,15 @@ namespace qcc::magic {
 ///
 /// Example 1: ions 0 to 4 (active, inactive, active, inactive, inactive) get the rows 0, 1, 0, 2, 3, so N = 4.
 /// Example 2: ions 0, 1 (inactive, inactive) get the rows 0, 1, so N = 2 (rows 1, 2 would need N = 4).
-static SmallVector<int64_t> hadamardRows(ArrayRef<IonSlot> slots) {
-  int64_t next = llvm::any_of(slots, [](IonSlot slot) { return slot.active; }) ? 1 : 0;
-  return llvm::map_to_vector(slots, [&](IonSlot slot) { return slot.active ? int64_t{0} : next++; });
+static SmallVector<uint64_t> hadamardRows(ArrayRef<IonSlot> slots) {
+  uint64_t next = llvm::any_of(slots, [](IonSlot slot) { return slot.active; }) ? 1 : 0;
+  return llvm::map_to_vector(slots, [&](IonSlot slot) { return slot.active ? uint64_t{0} : next++; });
 }
 
 SmallVector<DelayPiece> planSplit(ArrayRef<IonSlot> slots, Ticks ticks) {
-  const SmallVector<int64_t> rows = hadamardRows(slots);
+  const SmallVector<uint64_t> rows = hadamardRows(slots);
   const auto numPieces = static_cast<int64_t>(llvm::PowerOf2Ceil(*llvm::max_element(rows) + 1));
-  auto gray = [](int64_t i) { return i ^ (i >> 1); };
+  auto gray = [](uint64_t i) { return i ^ (i >> 1); };
 
   SmallVector<DelayPiece> pieces;
   for (int64_t i = 0; i < numPieces; ++i) {
@@ -62,7 +62,7 @@ SmallVector<DelayPiece> planSplit(ArrayRef<IonSlot> slots, Ticks ticks) {
     piece.ticks = (ticks / numPieces) + (i < ticks % numPieces ? 1 : 0);
     // The `i`-th piece in time is the piece `k = gray(i)`. `changingBit` is the one bit in which `k` and the next k
     // differ (XOR; the next k is 0 after the last piece). The ions whose row has that bit set are flipped.
-    const int64_t changingBit = gray(i) ^ (i + 1 < numPieces ? gray(i + 1) : 0);
+    const uint64_t changingBit = gray(i) ^ (i + 1 < numPieces ? gray(i + 1) : 0);
     for (auto [slot, row] : llvm::zip_equal(slots, rows)) {
       if ((row & changingBit) != 0) {
         piece.flips.push_back(slot.ion);
