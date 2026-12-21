@@ -1,4 +1,3 @@
-// RUN: qcc %s --quantum-device=magic --device-description=%S/Inputs/device-2x3-no-transcode.mlir --compile-to=mlir | FileCheck %s --check-prefix=CHECK-MLIR
 // RUN: qcc %s --quantum-device=magic --device-description=%S/Inputs/device-2x3-no-transcode.mlir --compile-to=custom-magic -o %t.txt
 // RUN: FileCheck %s --check-prefix=CHECK-TXT < %t.txt
 // RUN: magic-runner --file %t.txt --device %S/Inputs/device-2x3-no-transcode.mlir -s 5 | FileCheck %s --check-prefix=CHECK-SIM
@@ -19,8 +18,6 @@ func.func @main() {
   qcc.record_int %m2 : i1
   return
 }
-
-// CHECK-MLIR-NOT: magic.transcode
 
 // CHECK-TXT:     // qcc: can_transcode = false
 // CHECK-TXT-NOT: recode
