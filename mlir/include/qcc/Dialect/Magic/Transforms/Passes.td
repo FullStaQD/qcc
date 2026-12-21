@@ -212,7 +212,8 @@ def MagicLegalizeTranscodes : Pass<"magic-legalize-transcodes", "mlir::func::Fun
       - There are `N` delays `D`, and their ticks add up to `T`.
       - `N` is the smallest power of two `>= m + 1`, or `>= m` if no ion is active.
       - `D X D X ... D X` has the same effect as the original delay if `N` divides `T`. Otherwise some `D` are one tick
-        longer, and pairs whose coupling should cancel may keep some of it. This is accepted without a diagnostic.
+        longer, so the result is an approximation in which some pairs may not fully decouple. This is accepted without a
+        diagnostic.
 
       Afterwards no `magic.transcode` remains, and every ion is active in every chain type. A `magic.active_zz` on a
       chain with inactive ions is an error: lower it first (`magic-compile-active-zz-trivially`).
