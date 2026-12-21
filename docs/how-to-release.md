@@ -40,7 +40,7 @@ the alpha wording from `utils/release/archive-readme.md` and `utils/release/rele
    git push origin v<version>
    ```
 
-5. Wait for the "Release" workflow to finish, then check the draft release: its files (one archive per architecture and
+5. Wait for the "Release" workflow to finish, then check the draft release: its files (one archive per platform and
    `SHA256SUMS`) and release notes. Try the archives like a user would, following the README inside them.
 6. Publish it in the GitHub UI or with `gh release edit v<version> --draft=false`.
 7. Bump `VERSION` on `main` in a PR, see [Versioning](#versioning).
