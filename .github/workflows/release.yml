@@ -54,28 +54,41 @@ jobs:
             echo "suffix=$suffix"
           } >> "$GITHUB_OUTPUT"
 
-  # Builds qcc in a manylinux container: glibc 2.28 and a recent GCC. The binaries then run on any Linux with glibc 2.28
-  # or newer. They link the prebuilt LLVM (release variant) statically.
+  # Builds qcc on Linux and macOS. On Linux we run on a manylinux container and on macOS we use a modern runner but set
+  # the (cmake) deployment target to an older version. Both link the prebuilt LLVM statically.
   build:
-    name: Build ${{ matrix.arch }}
+    name: Build ${{ matrix.platform }}
     needs: version
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
+        platform: [linux-x86_64, linux-aarch64, macos-arm64]
+        # The same runners and containers as the prebuilt LLVM, see its qcc-llvm-build-info.txt. On Linux libstdc++ and
+        # libgcc are linked statically, they are not part of glibc. macOS comes with libc++.
         include:
-          - arch: x86_64
+          - platform: linux-x86_64
             runs-on: ubuntu-26.04
-          - arch: aarch64
+            container: quay.io/pypa/manylinux_2_28_x86_64:2026.11.07-1
+            cc: gcc
+            cxx: g++
+            exe-linker-flags: -static-libstdc++ -static-libgcc
+          - platform: linux-aarch64
             runs-on: ubuntu-26.04-arm
+            container: quay.io/pypa/manylinux_2_28_aarch64:2026.11.07-1
+            cc: gcc
+            cxx: g++
+            exe-linker-flags: -static-libstdc++ -static-libgcc
+          - platform: macos-arm64
+            runs-on: macos-26
+            cc: clang
+            cxx: clang++
     runs-on: ${{ matrix.runs-on }}
-    # Use the same container as the prebuilt LLVM. See its qcc-llvm-build-info.txt.
-    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}:2026.11.07-1
-    timeout-minutes: 30 # qcc builds in about 3 minutes here
+    # No container on macOS: an empty image runs the job directly on the runner.
+    container: ${{ matrix.container }}
+    timeout-minutes: 30 # qcc builds in about 3 minutes on Linux
     env:
-      LLVM_INSTALL_DIR: /opt/llvm-install
       # Name of the archive and of its top-level directory, kept stable as promised in utils/release/archive-readme.md.
-      PACKAGE: qcc-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}
+      PACKAGE: qcc-${{ needs.version.outputs.version }}-${{ matrix.platform }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,29 +98,47 @@ jobs:
       # The container runs as root, the workspace belongs to the runner's user. Git refuses to work in it otherwise,
       # which leaves the commit out of --version.
       - name: Trust the workspace
+        if: runner.os == 'Linux'
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # The image has cmake and uv.
+      # From the shell: in the container, expressions like runner.temp give the path on the host.
+      - name: Set paths
+        run: echo "LLVM_INSTALL_DIR=$RUNNER_TEMP/llvm" >> "$GITHUB_ENV"
+
+      # The manylinux image has uv, the macOS image doesn't. Both have cmake.
+      - name: Install uv
+        if: runner.os == 'macOS'
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          # Nothing worth caching for a few small tools.
+          enable-cache: false
+
+      # qir-runner has wheels for macOS, but not for glibc 2.28.
       - name: Install build and test tools
         run: |
           uv tool install ninja
           uv tool install lit
+          if [[ $RUNNER_OS == macOS ]]; then
+            uv tool install qirrunner
+          fi
           uv tool dir --bin >> "$GITHUB_PATH"
 
       - name: Install prebuilt LLVM
         run: ./utils/provision-llvm-prebuilt --variant release --prefix "$LLVM_INSTALL_DIR"
 
       # The release preset without warnings as errors: CI catches warnings, and a release should not fail on one that
-      # only this container's GCC reports.
+      # only this build's compiler reports. CMake ignores CMAKE_OSX_DEPLOYMENT_TARGET outside macOS.
       - name: Configure qcc
         env:
-          CC: gcc
-          CXX: g++
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+          EXE_LINKER_FLAGS: ${{ matrix.exe-linker-flags }}
           VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
         run: |
           cmake --preset release \
             -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF \
-            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
+            -DCMAKE_EXE_LINKER_FLAGS="$EXE_LINKER_FLAGS" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
             -DMLIR_DIR="$LLVM_INSTALL_DIR/lib/cmake/mlir" \
             -DQCC_REQUIRE_PREBUILT_LLVM=ON \
             -DQCC_ENABLE_HISEPQ=ON \
@@ -126,19 +157,23 @@ jobs:
       - name: Build qcc
         run: cmake --build build/release
 
-      # qir-runner has no wheels for glibc 2.28, hence no tests that run QIR (CI runs them). lld and the HiSEP-Q
-      # simulator are missing too, hence QCC_HISEPQ_SIM_TESTS=OFF above.
+      # Without qir-runner, no tests that run QIR on Linux (CI runs them). An empty LIT_FILTER_OUT would filter out all
+      # tests, hence the export. lld and the HiSEP-Q simulator are missing everywhere, hence QCC_HISEPQ_SIM_TESTS=OFF.
       - name: Test qcc
         env:
-          LIT_FILTER_OUT: qrisp-integration/qir/|tools/qcc/openqasm/
           LIT_OPTS: --time-tests
-        run: cmake --build build/release --target check-qcc
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            export LIT_FILTER_OUT='qrisp-integration/qir/|tools/qcc/openqasm/'
+          fi
+          cmake --build build/release --target check-qcc
 
       - name: Install
         run: cmake --install build/release --component qcc --strip --prefix "$PACKAGE"
 
       # glibc 2.28 still has libpthread, libdl and librt as separate libraries.
       - name: Check that the binaries need only glibc
+        if: runner.os == 'Linux'
         run: |
           status=0
           for binary in "$PACKAGE"/bin/*; do
@@ -154,7 +189,30 @@ jobs:
           done
           exit $status
 
+      # The libraries of macOS itself are in /usr/lib and /System/Library. Others, e.g. from Homebrew on the runner, are
+      # missing on the users' machines.
+      - name: Check that the binaries need only macOS
+        if: runner.os == 'macOS'
+        run: |
+          status=0
+          for binary in "$PACKAGE"/bin/*; do
+            for lib in $(otool -L "$binary" | tail -n +2 | awk '{print $1}'); do
+              case $lib in
+                /usr/lib/* | /System/Library/*) echo "$binary: $lib" ;;
+                *)
+                  echo "::error::$binary needs $lib, which is not part of macOS"
+                  status=1
+                  ;;
+              esac
+            done
+          done
+          exit $status
+
+      # COPYFILE_DISABLE keeps macOS's tar from adding AppleDouble files (._*) for extended attributes. GNU tar ignores
+      # it.
       - name: Pack
+        env:
+          COPYFILE_DISABLE: 1
         run: tar -czf "$PACKAGE.tar.gz" "$PACKAGE"
 
       # Not zipped: the artifact is the archive itself.
@@ -165,24 +223,31 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # The archives alone on a plain glibc 2.28 system: without the build container's toolchain and without the sources.
+  # The archives alone on the oldest supported systems, without the sources. On Linux a plain glibc 2.28 system without
+  # the build container's toolchain. On macOS 15, whose runner image has much more than a plain macOS, but the build job
+  # checks which libraries the binaries need.
   smoke-test:
-    name: Smoke test ${{ matrix.arch }}
+    name: Smoke test ${{ matrix.platform }}
     needs: [version, build]
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
+          - platform: linux-x86_64
             runs-on: ubuntu-26.04
-          - arch: aarch64
+            container: almalinux:8.10-20261027
+          - platform: linux-aarch64
             runs-on: ubuntu-26.04-arm
+            container: almalinux:8.10-20261027
+          - platform: macos-arm64
+            runs-on: macos-15
     runs-on: ${{ matrix.runs-on }}
-    container: almalinux:8.10-20261027
+    # No container on macOS: an empty image runs the job directly on the runner.
+    container: ${{ matrix.container }}
     timeout-minutes: 15
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      PACKAGE: qcc-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}
+      PACKAGE: qcc-${{ needs.version.outputs.version }}-${{ matrix.platform }}
     steps:
       - name: Download archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -172,8 +172,8 @@ cmake --build build/dev/ --target qcc-doc-html
 
 ## Releases
 
-Prebuilt archives for Linux are on the [releases page](https://github.com/FullStaQD/qcc/releases). The README inside
-each archive ([`utils/release/archive-readme.md`](utils/release/archive-readme.md)) explains how to install them.
+Prebuilt archives for Linux and macOS are on the [releases page](https://github.com/FullStaQD/qcc/releases). The README
+inside each archive ([`utils/release/archive-readme.md`](utils/release/archive-readme.md)) explains how to install them.
 Maintainers: see [how to release](docs/how-to-release.md).
 
 ---
