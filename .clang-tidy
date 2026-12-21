@@ -74,5 +74,3 @@ CheckOptions:
     value: camelBack
   - key: readability-identifier-naming.IgnoreMainLikeFunctions
     value: 1
-  - key: bugprone-signed-bitwise.IgnorePositiveIntegerLiterals
-    value: 1

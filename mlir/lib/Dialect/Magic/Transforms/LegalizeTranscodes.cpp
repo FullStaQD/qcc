@@ -54,7 +54,7 @@ static SmallVector<uint64_t> hadamardRows(ArrayRef<IonSlot> slots) {
 SmallVector<DelayPiece> planSplit(ArrayRef<IonSlot> slots, Ticks ticks) {
   const SmallVector<uint64_t> rows = hadamardRows(slots);
   const auto numPieces = static_cast<int64_t>(llvm::PowerOf2Ceil(*llvm::max_element(rows) + 1));
-  auto gray = [](uint64_t i) { return i ^ (i >> 1); };
+  auto gray = [](uint64_t i) { return i ^ (i >> 1U); };
 
   SmallVector<DelayPiece> pieces;
   for (int64_t i = 0; i < numPieces; ++i) {
