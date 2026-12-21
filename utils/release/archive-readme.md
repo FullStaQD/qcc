@@ -28,7 +28,7 @@ qcc-<version>-<platform>/bin/qcc --version
 
 The macOS binaries are not notarized by Apple. If a browser (or another app that marks its downloads as quarantined)
 downloaded the archive, macOS blocks them. Downloads with `curl` or `gh release download` are not affected. If macOS
-blocks qcc, remove the mark:
+blocks qcc, remove the mark from everything in the unpacked directory:
 
 ```sh
 xattr -dr com.apple.quarantine qcc-<version>-macos-arm64

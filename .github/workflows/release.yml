@@ -54,9 +54,8 @@ jobs:
             echo "suffix=$suffix"
           } >> "$GITHUB_OUTPUT"
 
-  # Builds qcc on Linux in a manylinux container: glibc 2.28 and a recent GCC. The binaries then run on any Linux with
-  # glibc 2.28 or newer. On macOS they run on macOS 15 or newer, the deployment target of the prebuilt LLVM. They link the
-  # prebuilt LLVM (release variant) statically.
+  # Builds qcc on Linux and macOS. On Linux we run on a manylinux container and on macOS we use a modern runner but set
+  # the (cmake) deployment target to an older version. Both link the prebuilt LLVM statically.
   build:
     name: Build ${{ matrix.platform }}
     needs: version
