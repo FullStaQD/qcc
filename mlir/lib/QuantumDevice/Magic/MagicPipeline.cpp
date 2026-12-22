@@ -54,6 +54,7 @@ void addLoweringPassesMagic(mlir::PassManager& pm) {
   completion.addPass(qcc::magic::createMagicMeasureAndRecordGarbage());
   completion.addPass(qcc::magic::createMagicCompactIonIds());
   completion.addPass(qcc::magic::createMagicPadTiming());
+  completion.addPass(qcc::magic::createMagicLegalizeTranscodes());
   completion.addPass(qcc::magic::createMagicVerify());
 }
 

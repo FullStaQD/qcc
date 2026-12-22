@@ -71,6 +71,7 @@ struct MagicDevice::Storage {
   std::string name;
   int64_t timeUnitNs = 0;
   SmallVector<Trap> traps;
+  bool canTranscode = true;
 };
 
 MagicDevice::MagicDevice(std::shared_ptr<const Storage> data) : storage(std::move(data)) {}
@@ -90,6 +91,7 @@ MagicDevice MagicDevice::fromAttr(DeviceAttr attr) {
       trap.couplings.emplace_back(matrix);
     }
   }
+  storage.canTranscode = attr.getCanTranscode();
   return MagicDevice(std::make_shared<const Storage>(std::move(storage)));
 }
 
@@ -175,7 +177,7 @@ DeviceAttr MagicDevice::toAttr(MLIRContext& ctx) const {
         llvm::map_to_vector(trap.couplings, [&](const CouplingMatrix& matrix) { return matrix.toAttr(ctx); });
     trapAttrs.push_back(TrapAttr::get(&ctx, trap.capacity, couplings));
   }
-  return DeviceAttr::get(&ctx, storage->name, storage->timeUnitNs, trapAttrs);
+  return DeviceAttr::get(&ctx, storage->name, storage->timeUnitNs, trapAttrs, storage->canTranscode);
 }
 
 //===----------------------------------------------------------------------===//
@@ -206,3 +208,5 @@ const CouplingMatrix& MagicDevice::coupling(TrapId trap, IonCount n) const {
   assert(n >= 1 && n <= storage->traps[trap].capacity && "occupancy out of range");
   return storage->traps[trap].couplings[n - 1];
 }
+
+bool MagicDevice::canTranscode() const { return storage->canTranscode; }

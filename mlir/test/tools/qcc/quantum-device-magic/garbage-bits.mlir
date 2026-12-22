@@ -31,6 +31,7 @@ func.func @main() {
 // CHECK-TXT-NEXT: //     ion-bit map [0, 1],
 // CHECK-TXT-NEXT: //     unused_qubits ().
 // CHECK-TXT-NEXT: // qcc: result_bits = 1
+// CHECK-TXT-NEXT: // qcc: can_transcode = true
 // CHECK-TXT-EMPTY:
 // CHECK-TXT-NEXT: creg c[2];
 // CHECK-TXT-NEXT: qreg q[2];
