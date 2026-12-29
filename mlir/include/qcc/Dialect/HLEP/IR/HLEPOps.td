@@ -20,16 +20,6 @@ include "HLEPAttrs.td"
 include "HLEPInterfaces.td"
 
 //===----------------------------------------------------------------------===//
-// HLEP traits
-//===----------------------------------------------------------------------===//
-
-// The op must be nested (directly or indirectly) within a
-// `hlep.halo`-attributed function.
-def HLEP_InHaloedFunction : NativeOpTrait<"InHaloedFunction"> {
-  let cppNamespace = "::qcc::hlep";
-}
-
-//===----------------------------------------------------------------------===//
 // HLEP operations
 //
 // Side effects: ops whose results are a function of their operands (a single
@@ -40,7 +30,7 @@ def HLEP_InHaloedFunction : NativeOpTrait<"InHaloedFunction"> {
 //   other quantum dialects; `lin` attaches its effects to the linear values,
 //   which act as handles into it), which `lin` allocates in and frees from,
 //   and which `add_phase` reads and writes as a whole;
-// - the hidden world index (`::qcc::hlep::WorldResource`), which only `lin`
+// - the hidden world index (`HLEP_WorldResource`), which only `lin`
 //   attaches from C++.
 // `lin` computes its effects from its body.
 //

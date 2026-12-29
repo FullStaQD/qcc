@@ -1,0 +1,12 @@
+add_mlir_dialect_library(
+  QCCHLEPGateDialect
+  HLEPGateDialect.cpp
+  LINK_LIBS
+  PRIVATE
+  MLIRIR
+  MLIRSupport
+  MLIRSideEffectInterfaces
+  MLIRInferTypeOpInterface
+  PUBLIC
+  QCCHLEPDialect
+  QCCQccDialect)

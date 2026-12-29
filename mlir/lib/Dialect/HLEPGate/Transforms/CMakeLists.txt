@@ -1,0 +1,12 @@
+add_mlir_dialect_library(
+  QCCHLEPGateTransforms
+  GatesToLin.cpp
+  LINK_LIBS
+  PRIVATE
+  MLIRIR
+  MLIRPass
+  MLIRSupport
+  MLIRArithDialect
+  MLIRSCFDialect
+  QCCHLEPDialect
+  QCCHLEPGateDialect)
