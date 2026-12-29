@@ -354,6 +354,9 @@ FailureOr<Printed> Exporter::printExpr(Value value) {
       })
       .Case([&](MathConstantOp constant) { return atom(printMathConstant(constant)); })
       .Case([&](UnaryOp unary) -> FailureOr<Printed> {
+        if (unary.getKind() != UnaryKind::Neg) {
+          return unary.emitOpError() << "cannot be exported to OpenQASM yet";
+        }
         FailureOr<Printed> operand = printExpr(unary.getOperand());
         if (failed(operand)) {
           return failure();
@@ -384,6 +387,22 @@ FailureOr<Printed> Exporter::printExpr(Value value) {
           symbol = "/";
           precedence = Precedence::Multiplicative;
           break;
+        case BinaryKind::Mod:
+        case BinaryKind::Pow:
+        case BinaryKind::Shl:
+        case BinaryKind::Shr:
+        case BinaryKind::And:
+        case BinaryKind::Or:
+        case BinaryKind::Xor:
+        case BinaryKind::LAnd:
+        case BinaryKind::LOr:
+        case BinaryKind::Eq:
+        case BinaryKind::Ne:
+        case BinaryKind::Lt:
+        case BinaryKind::Le:
+        case BinaryKind::Gt:
+        case BinaryKind::Ge:
+          return binary.emitOpError() << "cannot be exported to OpenQASM yet";
         }
         // The operators are left-associative, so a right operand of the same precedence needs parentheses.
         const std::string left = lhs->precedence < precedence ? "(" + lhs->text + ")" : lhs->text;

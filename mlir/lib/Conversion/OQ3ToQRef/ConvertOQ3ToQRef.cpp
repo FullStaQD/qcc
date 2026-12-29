@@ -40,6 +40,7 @@
 #include "llvm/ADT/StringSwitch.h"
 #include "llvm/ADT/TypeSwitch.h"
 #include "llvm/Support/Error.h"
+#include "llvm/Support/ErrorHandling.h"
 
 #include <cassert>
 #include <cstdint>
@@ -472,7 +473,10 @@ struct UnaryLowering final : public OpConversionPattern<UnaryOp> {
   LogicalResult matchAndRewrite(UnaryOp op, OpAdaptor adaptor, ConversionPatternRewriter& rewriter) const override {
     Location loc = op.getLoc();
     Value operand = adaptor.getOperand();
-    // `neg` is the only unary operator so far.
+    // TODO: Lower the remaining operators.
+    if (op.getKind() != UnaryKind::Neg) {
+      return rewriter.notifyMatchFailure(op, "unsupported unary operator");
+    }
     Value result;
     if (isa<NativeIntType>(op.getType())) {
       Value zero = arith::ConstantOp::create(rewriter, loc, rewriter.getIntegerAttr(operand.getType(), 0));
@@ -496,6 +500,10 @@ struct BinaryLowering final : public OpConversionPattern<BinaryOp> {
     Value lhs = adaptor.getLhs();
     Value rhs = adaptor.getRhs();
     const BinaryKind kind = op.getKind();
+    // TODO: Lower the remaining operators.
+    if (!llvm::is_contained({BinaryKind::Add, BinaryKind::Sub, BinaryKind::Mul, BinaryKind::Div}, kind)) {
+      return rewriter.notifyMatchFailure(op, "unsupported binary operator");
+    }
 
     if (isa<NativeIntType>(op.getType())) {
       Value result;
@@ -512,6 +520,22 @@ struct BinaryLowering final : public OpConversionPattern<BinaryOp> {
       case BinaryKind::Div:
         result = arith::DivSIOp::create(rewriter, loc, lhs, rhs);
         break;
+      case BinaryKind::Mod:
+      case BinaryKind::Pow:
+      case BinaryKind::Shl:
+      case BinaryKind::Shr:
+      case BinaryKind::And:
+      case BinaryKind::Or:
+      case BinaryKind::Xor:
+      case BinaryKind::LAnd:
+      case BinaryKind::LOr:
+      case BinaryKind::Eq:
+      case BinaryKind::Ne:
+      case BinaryKind::Lt:
+      case BinaryKind::Le:
+      case BinaryKind::Gt:
+      case BinaryKind::Ge:
+        llvm_unreachable("rejected above");
       }
       rewriter.replaceOp(op, result);
       return success();
@@ -542,6 +566,22 @@ struct BinaryLowering final : public OpConversionPattern<BinaryOp> {
     case BinaryKind::Div:
       result = arith::DivFOp::create(rewriter, loc, lhs, rhs);
       break;
+    case BinaryKind::Mod:
+    case BinaryKind::Pow:
+    case BinaryKind::Shl:
+    case BinaryKind::Shr:
+    case BinaryKind::And:
+    case BinaryKind::Or:
+    case BinaryKind::Xor:
+    case BinaryKind::LAnd:
+    case BinaryKind::LOr:
+    case BinaryKind::Eq:
+    case BinaryKind::Ne:
+    case BinaryKind::Lt:
+    case BinaryKind::Le:
+    case BinaryKind::Gt:
+    case BinaryKind::Ge:
+      llvm_unreachable("rejected above");
     }
     if (isa<AngleType>(op.getType())) {
       result = wrapAngle(rewriter, loc, result);
