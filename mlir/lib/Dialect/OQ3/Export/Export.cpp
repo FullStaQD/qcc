@@ -105,7 +105,7 @@ static std::string quotePath(StringRef path) {
   return (Twine(quote) + path + Twine(quote)).str();
 }
 
-static std::string_view printMathConstant(MathConstantOp constant) {
+static StringRef printMathConstant(MathConstantOp constant) {
   switch (constant.getKind()) {
   case MathConstantKind::Pi:
     return "pi";
@@ -352,7 +352,7 @@ FailureOr<Printed> Exporter::printExpr(Value value) {
         }
         return atom(*text);
       })
-      .Case([&](MathConstantOp constant) { return atom(printMathConstant(constant)); })
+      .Case([&](MathConstantOp constant) { return atom(printMathConstant(constant).str()); })
       .Case([&](UnaryOp unary) -> FailureOr<Printed> {
         if (unary.getKind() != UnaryKind::Neg) {
           return unary.emitOpError() << "cannot be exported to OpenQASM yet";
