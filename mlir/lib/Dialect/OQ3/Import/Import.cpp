@@ -86,9 +86,28 @@ static std::optional<MathConstantKind> lookupMathConstant(StringRef name) {
 
 /// Whether `name` is one of the spec's built-in functions, other than `pow`, which is lexed as a keyword.
 static bool isBuiltinFunction(StringRef name) {
-  return llvm::is_contained({"arccos", "arcsin", "arctan", "ceiling", "cos", "exp", "floor", "log", "mod", "popcount",
-                             "rotl", "rotr", "sin", "sqrt", "tan", "real", "imag", "sizeof"},
-                            name);
+  return llvm::is_contained(
+      {
+          "arccos",
+          "arcsin",
+          "arctan",
+          "ceiling",
+          "cos",
+          "exp",
+          "floor",
+          "log",
+          "mod",
+          "popcount",
+          "rotl",
+          "rotr",
+          "sin",
+          "sqrt",
+          "tan",
+          "real",
+          "imag",
+          "sizeof",
+      },
+      name);
 }
 
 /// Returns `text` without the digit separators `_`.

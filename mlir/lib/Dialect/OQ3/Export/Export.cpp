@@ -105,7 +105,7 @@ static std::string quotePath(StringRef path) {
   return (Twine(quote) + path + Twine(quote)).str();
 }
 
-static std::string printMathConstant(MathConstantOp constant) {
+static std::string_view printMathConstant(MathConstantOp constant) {
   switch (constant.getKind()) {
   case MathConstantKind::Pi:
     return "pi";
