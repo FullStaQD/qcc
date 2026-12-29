@@ -79,9 +79,12 @@ static LogicalResult verifyDesignator(Operation* op, Value designator, int64_t s
   if (!isConstExpression(designator)) {
     return op->emitOpError() << "designator must be a constant expression";
   }
-  // A designator that the constant evaluator does not support yet is accepted unchecked.
-  const FailureOr<int64_t> value = evaluateConstantInt(designator);
-  if (succeeded(value) && *value != size) {
+  const FailureOr<int64_t> value = evaluateConstantInt(
+      designator, [&](Operation*) { return op->emitOpError() << "cannot evaluate the designator: "; });
+  if (failed(value)) {
+    return failure();
+  }
+  if (*value != size) {
     return op->emitOpError() << "designator evaluates to " << *value << ", but the type has size " << size;
   }
   return success();
@@ -177,20 +180,26 @@ static FailureOr<Type> verifyBitSelection(Operation* op, Type valueType, Value i
   if (!isConstExpression(index)) {
     return op->emitOpError() << "the range or set of a slice must be a constant expression";
   }
-  const FailureOr<SmallVector<int64_t>> positions =
-      evaluateSelection(index, *size, [&](Operation*) { return op->emitOpError() << "cannot evaluate the slice: "; });
-  if (failed(positions)) {
-    return failure();
-  }
-  if (distinct) {
+  auto emitSliceError = [&](Operation*) { return op->emitOpError() << "cannot evaluate the slice: "; };
+  // Only a set can select a bit twice, and only it needs its positions listed.
+  if (distinct && isa<SetType>(index.getType())) {
+    const FailureOr<SmallVector<int64_t>> positions = evaluateSelection(index, *size, emitSliceError);
+    if (failed(positions)) {
+      return failure();
+    }
     llvm::SmallDenseSet<int64_t> seen;
     for (const int64_t position : *positions) {
       if (!seen.insert(position).second) {
         return op->emitOpError() << "selects bit " << position << " twice";
       }
     }
+    return Type(BitsType::get(context, static_cast<int64_t>(positions->size())));
   }
-  return Type(BitsType::get(context, static_cast<int64_t>(positions->size())));
+  const FailureOr<int64_t> count = evaluateSelectionSize(index, *size, emitSliceError);
+  if (failed(count)) {
+    return failure();
+  }
+  return Type(BitsType::get(context, *count));
 }
 
 LogicalResult DeclareOp::verify() {

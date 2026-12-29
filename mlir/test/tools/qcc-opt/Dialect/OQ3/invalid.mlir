@@ -318,6 +318,116 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
 
 // -----
 
+// The constant evaluator takes the width of `!oq3.int` from the data layout: 100 + 100 wraps to -56 in 8 bits.
+module attributes {oq3.version = #oq3.version<3, 1>, dlti.dl_spec = #dlti.dl_spec<!oq3.int = 8>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %hundred = oq3.constant #oq3.int<100> : !oq3.int
+    %size = oq3.binary add %hundred, %hundred : !oq3.int
+    // expected-error @below {{'oq3.qubit_decl' op designator evaluates to -56, but the type has size 200}}
+    %q = oq3.qubit_decl "q" [%size : !oq3.int] : !oq3.qreg<200>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %one = oq3.constant #oq3.int<1> : !oq3.int
+    %zero = oq3.constant #oq3.int<0> : !oq3.int
+    %size = oq3.binary div %one, %zero : !oq3.int
+    // expected-error @below {{'oq3.qubit_decl' op cannot evaluate the designator: division by zero in a constant expression}}
+    %q = oq3.qubit_decl "q" [%size : !oq3.int] : !oq3.qreg<1>
+    return
+  }
+}
+
+// -----
+
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %n = oq3.declare "n" : !qcc.ref<!oq3.int>
+    %size = qcc.ref.load %n : !qcc.ref<!oq3.int>
+    // expected-error @below {{'oq3.qubit_decl' op designator must be a constant expression}}
+    %q = oq3.qubit_decl "q" [%size : !oq3.int] : !oq3.qreg<1>
+    return
+  }
+}
+
+// -----
+
+// A subexpression shared by several operators is evaluated once: this takes 2^60 steps otherwise.
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x0 = oq3.constant #oq3.int<1> : !oq3.int
+    %x1 = oq3.binary mul %x0, %x0 : !oq3.int
+    %x2 = oq3.binary mul %x1, %x1 : !oq3.int
+    %x3 = oq3.binary mul %x2, %x2 : !oq3.int
+    %x4 = oq3.binary mul %x3, %x3 : !oq3.int
+    %x5 = oq3.binary mul %x4, %x4 : !oq3.int
+    %x6 = oq3.binary mul %x5, %x5 : !oq3.int
+    %x7 = oq3.binary mul %x6, %x6 : !oq3.int
+    %x8 = oq3.binary mul %x7, %x7 : !oq3.int
+    %x9 = oq3.binary mul %x8, %x8 : !oq3.int
+    %x10 = oq3.binary mul %x9, %x9 : !oq3.int
+    %x11 = oq3.binary mul %x10, %x10 : !oq3.int
+    %x12 = oq3.binary mul %x11, %x11 : !oq3.int
+    %x13 = oq3.binary mul %x12, %x12 : !oq3.int
+    %x14 = oq3.binary mul %x13, %x13 : !oq3.int
+    %x15 = oq3.binary mul %x14, %x14 : !oq3.int
+    %x16 = oq3.binary mul %x15, %x15 : !oq3.int
+    %x17 = oq3.binary mul %x16, %x16 : !oq3.int
+    %x18 = oq3.binary mul %x17, %x17 : !oq3.int
+    %x19 = oq3.binary mul %x18, %x18 : !oq3.int
+    %x20 = oq3.binary mul %x19, %x19 : !oq3.int
+    %x21 = oq3.binary mul %x20, %x20 : !oq3.int
+    %x22 = oq3.binary mul %x21, %x21 : !oq3.int
+    %x23 = oq3.binary mul %x22, %x22 : !oq3.int
+    %x24 = oq3.binary mul %x23, %x23 : !oq3.int
+    %x25 = oq3.binary mul %x24, %x24 : !oq3.int
+    %x26 = oq3.binary mul %x25, %x25 : !oq3.int
+    %x27 = oq3.binary mul %x26, %x26 : !oq3.int
+    %x28 = oq3.binary mul %x27, %x27 : !oq3.int
+    %x29 = oq3.binary mul %x28, %x28 : !oq3.int
+    %x30 = oq3.binary mul %x29, %x29 : !oq3.int
+    %x31 = oq3.binary mul %x30, %x30 : !oq3.int
+    %x32 = oq3.binary mul %x31, %x31 : !oq3.int
+    %x33 = oq3.binary mul %x32, %x32 : !oq3.int
+    %x34 = oq3.binary mul %x33, %x33 : !oq3.int
+    %x35 = oq3.binary mul %x34, %x34 : !oq3.int
+    %x36 = oq3.binary mul %x35, %x35 : !oq3.int
+    %x37 = oq3.binary mul %x36, %x36 : !oq3.int
+    %x38 = oq3.binary mul %x37, %x37 : !oq3.int
+    %x39 = oq3.binary mul %x38, %x38 : !oq3.int
+    %x40 = oq3.binary mul %x39, %x39 : !oq3.int
+    %x41 = oq3.binary mul %x40, %x40 : !oq3.int
+    %x42 = oq3.binary mul %x41, %x41 : !oq3.int
+    %x43 = oq3.binary mul %x42, %x42 : !oq3.int
+    %x44 = oq3.binary mul %x43, %x43 : !oq3.int
+    %x45 = oq3.binary mul %x44, %x44 : !oq3.int
+    %x46 = oq3.binary mul %x45, %x45 : !oq3.int
+    %x47 = oq3.binary mul %x46, %x46 : !oq3.int
+    %x48 = oq3.binary mul %x47, %x47 : !oq3.int
+    %x49 = oq3.binary mul %x48, %x48 : !oq3.int
+    %x50 = oq3.binary mul %x49, %x49 : !oq3.int
+    %x51 = oq3.binary mul %x50, %x50 : !oq3.int
+    %x52 = oq3.binary mul %x51, %x51 : !oq3.int
+    %x53 = oq3.binary mul %x52, %x52 : !oq3.int
+    %x54 = oq3.binary mul %x53, %x53 : !oq3.int
+    %x55 = oq3.binary mul %x54, %x54 : !oq3.int
+    %x56 = oq3.binary mul %x55, %x55 : !oq3.int
+    %x57 = oq3.binary mul %x56, %x56 : !oq3.int
+    %x58 = oq3.binary mul %x57, %x57 : !oq3.int
+    %x59 = oq3.binary mul %x58, %x58 : !oq3.int
+    %x60 = oq3.binary mul %x59, %x59 : !oq3.int
+    // expected-error @below {{'oq3.qubit_decl' op designator evaluates to 1, but the type has size 2}}
+    %q = oq3.qubit_decl "q" [%x60 : !oq3.int] : !oq3.qreg<2>
+    return
+  }
+}
+
+// -----
+
 module attributes {oq3.version = #oq3.version<3, 1>} {
   func.func @main() attributes {qcc.entry_point} {
     %one = oq3.constant #oq3.int<1> : !oq3.int
@@ -767,6 +877,40 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %i = oq3.constant #oq3.int<8> : !oq3.int
     // expected-error @below {{'oq3.index' op index 8 is out of range for size 8}}
     %b = oq3.index %v[%i] : ui8, !oq3.int -> !oq3.bit
+    return
+  }
+}
+
+// -----
+
+// The diagnostic names the first position of a range that is out of range: 0, 3, 6, 9.
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<8>>
+    %zero = oq3.constant #oq3.int<0> : !oq3.int
+    %three = oq3.constant #oq3.int<3> : !oq3.int
+    %ten = oq3.constant #oq3.int<10> : !oq3.int
+    %r = oq3.range start %zero : !oq3.int step %three : !oq3.int stop %ten : !oq3.int
+    // expected-error @below {{'oq3.subref' op cannot evaluate the slice: index 9 is out of range for size 8}}
+    %s = oq3.subref %x[%r] : !qcc.ref<!oq3.bits<8>>, !oq3.range -> !qcc.ref<!oq3.bits<4>>
+    return
+  }
+}
+
+// -----
+
+// Downwards: 7, 4, 1, -2 (the stop -10 counts from the end, so it is -2).
+module attributes {oq3.version = #oq3.version<3, 1>} {
+  func.func @main() attributes {qcc.entry_point} {
+    %x = oq3.declare "x" : !qcc.ref<!oq3.bits<8>>
+    %seven = oq3.constant #oq3.int<7> : !oq3.int
+    %three = oq3.constant #oq3.int<3> : !oq3.int
+    %ten = oq3.constant #oq3.int<10> : !oq3.int
+    %down = oq3.unary neg %three : !oq3.int
+    %stop = oq3.unary neg %ten : !oq3.int
+    %r = oq3.range start %seven : !oq3.int step %down : !oq3.int stop %stop : !oq3.int
+    // expected-error @below {{'oq3.subref' op cannot evaluate the slice: index -2 is out of range for size 8}}
+    %s = oq3.subref %x[%r] : !qcc.ref<!oq3.bits<8>>, !oq3.range -> !qcc.ref<!oq3.bits<4>>
     return
   }
 }

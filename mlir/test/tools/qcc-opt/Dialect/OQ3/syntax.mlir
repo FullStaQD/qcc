@@ -173,6 +173,12 @@ module attributes {oq3.version = #oq3.version<3, 1>} {
     %twice = oq3.set %two, %two : !oq3.int, !oq3.int
     // CHECK: oq3.index %[[B8]][%[[TWICE]]] : !oq3.bits<8>, !oq3.set -> !oq3.bits<2>
     %repeated = oq3.index %b8[%twice] : !oq3.bits<8>, !oq3.set -> !oq3.bits<2>
+    // The verifier counts the positions of a range without listing them.
+    // CHECK: %[[HUGE:.*]] = oq3.declare "huge" : !qcc.ref<!oq3.bits<1000000000>>
+    %huge = oq3.declare "huge" : !qcc.ref<!oq3.bits<1000000000>>
+    // CHECK: oq3.subref %[[HUGE]][%[[STEPPED_ALL:.*]]] : !qcc.ref<!oq3.bits<1000000000>>, !oq3.range -> !qcc.ref<!oq3.bits<500000000>>
+    %every_other = oq3.range step %two : !oq3.int
+    %evens = oq3.subref %huge[%every_other] : !qcc.ref<!oq3.bits<1000000000>>, !oq3.range -> !qcc.ref<!oq3.bits<500000000>>
     // The bits of a sized integer.
     // CHECK: oq3.index %[[X]][%[[TWO]]] : si32, !oq3.int -> !oq3.bit
     %int_bit = oq3.index %x[%two] : si32, !oq3.int -> !oq3.bit
