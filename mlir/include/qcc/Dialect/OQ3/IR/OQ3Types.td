@@ -20,6 +20,9 @@ include "mlir/Interfaces/DataLayoutInterfaces.td"
 // OQ3 types
 //===----------------------------------------------------------------------===//
 
+// An integer of oq3 IR: sized or machine-sized, signed or unsigned.
+def OQ3_IntLike : Type<CPred<"::qcc::oq3::isIntLike($_self)">, "integer">;
+
 class OQ3_Type<string name, string typeMnemonic, list<Trait> traits = []>
     : TypeDef<OQ3_Dialect, name, traits> {
   let mnemonic = typeMnemonic;
@@ -87,6 +90,24 @@ def OQ3_NativeIntType : OQ3_Type<"NativeInt", "int", [
     }];
 }
 
+def OQ3_NativeUIntType : OQ3_Type<"NativeUInt", "uint", [
+    Qcc_ClassicalTypeInterface,
+    DeclareTypeInterfaceMethods<DataLayoutTypeInterface, ["verifyEntries"]>]> {
+  let summary = "unsigned integer of the target's native width";
+  let description = [{
+        OpenQASM's `uint` without a designator, whose width the target defines. It is the result type of `popcount`
+        and of dividing an angle by an angle. The width is not part of the type but comes from the data layout.
+
+        The width is the type's entry in the data layout (`dlti.dl_spec`), e.g. `!oq3.uint = 32`. Without an entry it is
+        the width of `!oq3.int`.
+
+        Example:
+        ```mlir
+        !oq3.uint
+        ```
+    }];
+}
+
 def OQ3_NativeFloatType : OQ3_Type<"NativeFloat", "float", [
     Qcc_ClassicalTypeInterface,
     DeclareTypeInterfaceMethods<DataLayoutTypeInterface, ["verifyEntries"]>]> {
@@ -106,6 +127,30 @@ def OQ3_NativeFloatType : OQ3_Type<"NativeFloat", "float", [
   let extraClassDeclaration = [{
     static constexpr unsigned defaultWidth = 64;
   }];
+}
+
+def OQ3_RangeType : OQ3_Type<"Range", "range"> {
+  let summary = "index range";
+  let description = [{
+        The range `a:b` or `a:s:b` of an index operation. Both ends are included, and each part is optional.
+
+        Example:
+        ```mlir
+        !oq3.range
+        ```
+    }];
+}
+
+def OQ3_SetType : OQ3_Type<"Set", "set"> {
+  let summary = "index set";
+  let description = [{
+        The discrete set `{a, b, c}` of an index operation.
+
+        Example:
+        ```mlir
+        !oq3.set
+        ```
+    }];
 }
 
 #endif // INCLUDE_QCC_DIALECT_OQ3_IR_OQ3TYPES_TD_

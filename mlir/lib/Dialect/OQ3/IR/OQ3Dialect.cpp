@@ -93,6 +93,24 @@ static LogicalResult verifyWidthEntries(DataLayoutEntryListRef entries, Location
 /// The number of bytes used to store `bits` many bits.
 static uint64_t getScalarAlignment(uint64_t bits) { return llvm::PowerOf2Ceil(llvm::divideCeil(bits, 8)); }
 
+llvm::TypeSize NativeUIntType::getTypeSizeInBits(const DataLayout& dataLayout, DataLayoutEntryListRef params) const {
+  if (const std::optional<uint64_t> width = getEntryWidth(params)) {
+    return llvm::TypeSize::getFixed(*width);
+  }
+  return dataLayout.getTypeSizeInBits(NativeIntType::get(getContext()));
+}
+
+uint64_t NativeUIntType::getABIAlignment(const DataLayout& dataLayout, DataLayoutEntryListRef params) const {
+  return getScalarAlignment(getTypeSizeInBits(dataLayout, params).getFixedValue());
+}
+
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): signature is declared by TableGen
+LogicalResult NativeUIntType::verifyEntries(DataLayoutEntryListRef entries, Location loc) const {
+  return verifyWidthEntries(entries, loc, "a positive integer", [](const APInt& width) {
+    return width.isStrictlyPositive() && width.getActiveBits() <= IntegerType::kMaxWidth;
+  });
+}
+
 llvm::TypeSize NativeIntType::getTypeSizeInBits(const DataLayout& dataLayout, DataLayoutEntryListRef params) const {
   if (const std::optional<uint64_t> width = getEntryWidth(params)) {
     return llvm::TypeSize::getFixed(*width);
@@ -313,13 +331,17 @@ private:
     return success();
   }
 
-  /// A statement may use what is defined before it. A definition may use what is defined before it, and itself.
+  /// A statement may use what is defined before it. A definition may use what is defined before it, and itself
+  /// (a recursive subroutine), except for a constant, whose value would then depend on itself.
   /// Only the position of the statement or definition that contains the use matters.
   LogicalResult verifyDefineBeforeUse() {
     for (const GlobalUse& use : uses) {
       Operation* position = use.anchor;
       if (auto symbol = dyn_cast<SymbolOpInterface>(use.anchor)) {
         if (symbol.getName() == use.name) {
+          if (isa<ConstOp>(use.anchor)) {
+            return use.user->emitOpError() << "uses '@" << use.name << "' in its own initializer";
+          }
           continue;
         }
         position = markers.lookup(symbol.getName());

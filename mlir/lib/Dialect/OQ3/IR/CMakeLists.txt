@@ -1,6 +1,7 @@
 add_mlir_dialect_library(
   QCCOQ3Dialect
   ConstantEvaluator.cpp
+  TypeRules.cpp
   OQ3Dialect.cpp
   OQ3Ops.cpp
   LINK_LIBS

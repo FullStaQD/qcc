@@ -13,6 +13,10 @@
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/Value.h"
 
+#include "llvm/ADT/DenseMap.h"
+#include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/SmallVector.h"
+#include "llvm/ADT/Twine.h"
 #include "llvm/ADT/TypeSwitch.h"
 #include "llvm/Support/CheckedArithmetic.h"
 
@@ -46,8 +50,93 @@ public:
         .Default([&](Operation* other) { return fail(other, "not a constant expression"); });
   }
 
+  FailureOr<int64_t> evaluateInt(Value value) {
+    FailureOr<ConstantValue> result = evaluate(value);
+    if (failed(result)) {
+      return failure();
+    }
+    if (!std::holds_alternative<int64_t>(*result)) {
+      return fail(value.getDefiningOp(), "not an integer constant expression");
+    }
+    return std::get<int64_t>(*result);
+  }
+
+  FailureOr<SmallVector<int64_t>> evaluateSelection(Value index, int64_t size) {
+    SmallVector<int64_t> positions;
+    auto addPosition = [&](Operation* op, int64_t position) -> LogicalResult {
+      if (position < -size || position >= size) {
+        return fail(op, "index " + Twine(position) + " is out of range for size " + Twine(size));
+      }
+      positions.push_back(position < 0 ? position + size : position);
+      return success();
+    };
+
+    Operation* op = index.getDefiningOp();
+    if (auto range = dyn_cast_or_null<RangeOp>(op)) {
+      return evaluateRange(range, size);
+    }
+    if (auto set = dyn_cast_or_null<SetOp>(op)) {
+      for (Value element : set.getElements()) {
+        FailureOr<int64_t> position = evaluateInt(element);
+        if (failed(position) || failed(addPosition(set, *position))) {
+          return failure();
+        }
+      }
+      return positions;
+    }
+    FailureOr<int64_t> position = evaluateInt(index);
+    if (failed(position) || failed(addPosition(op, *position))) {
+      return failure();
+    }
+    return positions;
+  }
+
 private:
-  FailureOr<ConstantValue> fail(Operation* op, const Twine& message) {
+  FailureOr<SmallVector<int64_t>> evaluateRange(RangeOp range, int64_t size) {
+    int64_t step = 1;
+    if (range.getStep()) {
+      FailureOr<int64_t> value = evaluateInt(range.getStep());
+      if (failed(value)) {
+        return failure();
+      }
+      step = *value;
+    }
+    if (step == 0) {
+      return fail(range, "the step of a range must not be zero");
+    }
+    // A negative bound counts from the end. The defaults select everything in the direction of the step.
+    auto bound = [&](Value part, int64_t fallback) -> FailureOr<int64_t> {
+      if (!part) {
+        return fallback;
+      }
+      FailureOr<int64_t> value = evaluateInt(part);
+      if (failed(value)) {
+        return failure();
+      }
+      return *value < 0 ? *value + size : *value;
+    };
+    FailureOr<int64_t> start = bound(range.getStart(), step > 0 ? 0 : size - 1);
+    FailureOr<int64_t> stop = bound(range.getStop(), step > 0 ? size - 1 : 0);
+    if (failed(start) || failed(stop)) {
+      return failure();
+    }
+
+    SmallVector<int64_t> positions;
+    const int64_t first = *start;
+    for (std::optional<int64_t> position = first; position && (step > 0 ? *position <= *stop : *position >= *stop);
+         position = llvm::checkedAdd(*position, step)) {
+      if (*position < 0 || *position >= size) {
+        return fail(range, "index " + Twine(*position) + " is out of range for size " + Twine(size));
+      }
+      positions.push_back(*position);
+    }
+    if (positions.empty()) {
+      return fail(range, "the range selects no element");
+    }
+    return positions;
+  }
+
+  LogicalResult fail(Operation* op, const Twine& message) {
     if (emitError && (op != nullptr)) {
       emitError(op) << message;
     }
@@ -93,6 +182,9 @@ private:
     if (failed(operand)) {
       return failure();
     }
+    if (unary.getKind() != UnaryKind::Neg) {
+      return fail(unary, "not a numeric constant expression");
+    }
     if (!std::holds_alternative<int64_t>(*operand)) {
       return ConstantValue(-std::get<double>(*operand));
     }
@@ -136,6 +228,8 @@ private:
         }
         result = a / b;
         break;
+      default:
+        return fail(binary, "operator is not supported in a constant expression");
       }
       if (!result) {
         return fail(binary, "overflow in a constant expression");
@@ -155,8 +249,9 @@ private:
       return ConstantValue(a * b);
     case BinaryKind::Div:
       return ConstantValue(a / b);
+    default:
+      return fail(binary, "operator is not supported in a constant expression");
     }
-    llvm_unreachable("unknown binary operator");
   }
 
   FailureOr<ConstantValue> evaluateCast(CastOp cast) {
@@ -175,6 +270,28 @@ private:
 
 } // namespace
 
+/// `isConstExpression`, with the answers for the values seen so far in `known`, so that a subexpression shared by
+/// several operators is visited once.
+static bool isConstExpressionCached(Value value, llvm::DenseMap<Value, bool>& known) {
+  if (auto it = known.find(value); it != known.end()) {
+    return it->second;
+  }
+  Operation* op = value.getDefiningOp();
+  bool result = false;
+  if (isa_and_nonnull<ConstantOp, MathConstantOp, GetConstOp>(op)) {
+    result = true;
+  } else if (isa_and_nonnull<UnaryOp, BinaryOp, CastOp, BuiltinCallOp, IndexOp, RangeOp, SetOp>(op)) {
+    result = llvm::all_of(op->getOperands(), [&](Value operand) { return isConstExpressionCached(operand, known); });
+  }
+  known[value] = result;
+  return result;
+}
+
+bool qcc::oq3::isConstExpression(Value value) {
+  llvm::DenseMap<Value, bool> known;
+  return isConstExpressionCached(value, known);
+}
+
 FailureOr<ConstantValue> qcc::oq3::evaluateConstant(Value value,
                                                     function_ref<InFlightDiagnostic(Operation*)> emitError) {
   return ConstantEvaluator(emitError).evaluate(value);
@@ -192,4 +309,9 @@ FailureOr<int64_t> qcc::oq3::evaluateConstantInt(Value value, function_ref<InFli
     return failure();
   }
   return std::get<int64_t>(*result);
+}
+
+FailureOr<SmallVector<int64_t>> qcc::oq3::evaluateSelection(Value index, int64_t size,
+                                                            function_ref<InFlightDiagnostic(Operation*)> emitError) {
+  return ConstantEvaluator(emitError).evaluateSelection(index, size);
 }
