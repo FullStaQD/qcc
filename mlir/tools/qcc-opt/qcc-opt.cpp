@@ -18,6 +18,7 @@
 #include "qcc/Conversion/QRefToQCirc/QRefToQCirc.h"
 #include "qcc/Conversion/ToHiSEPQ/ToHiSEPQ.h"
 #include "qcc/Conversion/ToQIR/ToQIR.h"
+#include "qcc/Dialect/HLEPGate/Transforms/Passes.h"
 #include "qcc/Dialect/Magic/Transforms/Passes.h"
 #include "qcc/Dialect/OQ3/Transforms/Passes.h"
 #include "qcc/Dialect/QCirc/Transforms/Passes.h"
@@ -91,6 +92,7 @@ int main(int argc, char** argv) {
   qcc::registerConvertQCircToMagic();
   qcc::registerConvertQVecToHiSEPQIntrinsics();
   qcc::registerQVecMerge();
+  qcc::registerHLEPGatePasses();
   qcc::registerQCircPasses();
   qcc::registerQRefPasses();
   qcc::magic::registerMagicPasses();

@@ -11,6 +11,7 @@
 #define INCLUDE_QCC_DIALECT_HLEP_IR_HLEPINTERFACES_TD_
 
 include "mlir/IR/OpBase.td"
+include "mlir/Interfaces/SideEffectInterfaceBase.td"
 
 //===----------------------------------------------------------------------===//
 // LinearityAwareOpInterface
@@ -37,6 +38,24 @@ def HLEP_LinearityAwareOpInterface : OpInterface<"LinearityAwareOpInterface"> {
       /*defaultImplementation=*/[{ return ::mlir::success(); }]
     >,
   ];
+}
+
+//===----------------------------------------------------------------------===//
+// WorldResource
+//===----------------------------------------------------------------------===//
+
+// Side-effect resource for the hidden world index (see
+// `::qcc::hlep::WorldResource`), which a measurement reads and advances.
+def HLEP_WorldResource : Resource<"::qcc::hlep::WorldResource">;
+
+//===----------------------------------------------------------------------===//
+// Traits
+//===----------------------------------------------------------------------===//
+
+// The op must be nested (directly or indirectly) within a
+// `hlep.halo`-attributed function.
+def HLEP_InHaloedFunction : NativeOpTrait<"InHaloedFunction"> {
+  let cppNamespace = "::qcc::hlep";
 }
 
 #endif // INCLUDE_QCC_DIALECT_HLEP_IR_HLEPINTERFACES_TD_
