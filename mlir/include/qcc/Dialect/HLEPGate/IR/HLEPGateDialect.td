@@ -24,11 +24,10 @@ def HLEPGateDialect : Dialect {
         as appropriate for HLEP programs (i.e. `!hlep.lin<i1>` for a qubit).
 
         `hlepgate.single` and `hlepgate.pair` mirror the gates of the qcc
-        dialects and use the same gate kinds. Unlike there, the gates are
-        exact, global phase included, and may be controlled by any number of
-        qubits, which is convenient for synthesis. As controls turn a global
-        phase into a relative one, `hlepgate.ext` adds gates that equal a qcc
-        gate up to a global phase, such as `p`.
+        dialects and use the same gate kinds. Unlike there, the gates may
+        be controlled by any number of qubits, and must therefore be exact.
+        `hlepgate.ext` adds gates that equal a qcc gate up to a global phase,
+        such as `p`.
 
         Intended as a translation auxiliary between HLEP and qcirc via
         the `--hlepgate-to-hlep` pass.
@@ -48,8 +47,6 @@ def HLEPGateDialect : Dialect {
     let name = "hlepgate";
     let cppNamespace = "::qcc::hlepgate";
 
-    // `!hlep.lin<...>` appears in our operations' assembly, and the gate
-    // kinds of `hlepgate.single` and `hlepgate.pair` are qcc attributes.
     let dependentDialects = ["::qcc::hlep::HLEPDialect", "::qcc::QccDialect"];
 
     let useDefaultAttributePrinterParser = 1; // needed by the gate-kind attribute.

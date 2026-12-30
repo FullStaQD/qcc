@@ -108,7 +108,6 @@ func.func @y(%q : !hlep.lin<i1>) -> !hlep.lin<i1> attributes { hlep.halo } {
 
 // -----
 
-// Rotations are `hlep.exp` of half the Pauli operator.
 // CHECK-LABEL: func.func @rotations
 // CHECK-SAME:  (%[[Q:.*]]: !hlep.lin<i1>, %[[THETA:.*]]: f64)
 func.func @rotations(%q : !hlep.lin<i1>, %theta : f64) -> !hlep.lin<i1> attributes { hlep.halo } {
@@ -124,7 +123,6 @@ func.func @rotations(%q : !hlep.lin<i1>, %theta : f64) -> !hlep.lin<i1> attribut
 
 // -----
 
-// `sx` is `rx(pi/2)` and a global phase of pi/4; `u_zyz` is its three rotations.
 // CHECK-LABEL: func.func @sx_u
 // CHECK-SAME:  (%[[Q:.*]]: !hlep.lin<i1>, %[[A:.*]]: f64, %[[B:.*]]: f64, %[[C:.*]]: f64)
 func.func @sx_u(%q : !hlep.lin<i1>, %a : f64, %b : f64, %c : f64) -> !hlep.lin<i1> attributes { hlep.halo } {
@@ -143,7 +141,6 @@ func.func @sx_u(%q : !hlep.lin<i1>, %a : f64, %b : f64, %c : f64) -> !hlep.lin<i
 
 // -----
 
-// `iswap` exchanges the bits and multiplies the states where they differ by `i`.
 // CHECK-LABEL: func.func @iswap
 // CHECK-SAME:  (%[[L:.*]]: !hlep.lin<i1>, %[[R:.*]]: !hlep.lin<i1>)
 func.func @iswap(%l : !hlep.lin<i1>, %r : !hlep.lin<i1>) -> (!hlep.lin<i1>, !hlep.lin<i1>) attributes { hlep.halo } {
@@ -176,7 +173,6 @@ func.func @rxx(%l : !hlep.lin<i1>, %r : !hlep.lin<i1>, %theta : f64) -> (!hlep.l
 
 // -----
 
-// `cp` is a phase controlled by `lhs`.
 // CHECK-LABEL: func.func @cp
 // CHECK-SAME:  (%[[C:.*]]: !hlep.lin<i1>, %[[T:.*]]: !hlep.lin<i1>, %[[ALPHA:.*]]: f64)
 func.func @cp(%c : !hlep.lin<i1>, %t : !hlep.lin<i1>, %alpha : f64) -> (!hlep.lin<i1>, !hlep.lin<i1>) attributes { hlep.halo } {

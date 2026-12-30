@@ -7,9 +7,7 @@
 //
 // ===----------------------------------------------------------------------===//
 //
-// Replaces every `hlepgate` op by the `hlep` ops it denotes (see the pass
-// description in Passes.td). The types stay the same, so each op is replaced in
-// place; `HLEPEmitter` knows how to write each gate as `hlep` ops.
+// Converts every `hlepgate` to `hlep` by means of `HLEPEmitter`.
 //
 // ===----------------------------------------------------------------------===//
 
@@ -52,16 +50,17 @@ using qcc::SingleGateKind;
 
 namespace {
 
-/// Writes the ops of `hlepgate` as `hlep` ops. A qubit is a `!hlep.lin<i1>` value, and every method that acts on
-/// qubits returns their new values. The gates are exact, global phase included, so that they can be controlled.
+/// Writes the ops of `hlepgate` as `hlep` ops.
 class HLEPEmitter {
 public:
-  /// Emits the ops before `op`, at its location.
   explicit HLEPEmitter(Operation* op)
       : builder(op), loc(op->getLoc()), qubitType(gate::getQubitType(op->getContext())) {}
 
-  /// The body of a `hlep.lin` op: given the delinearized operands, returns the delinearized and the auxiliary results.
+  /// Model of a `hlep.lin` op: delinearized operands in, delinearized and auxiliary results out.
   using LinBody = function_ref<std::pair<SmallVector<Value>, SmallVector<Value>>(ValueRange bits)>;
+
+  /// Model of a gate: targets in, their new values out.
+  using GateBody = function_ref<SmallVector<Value>(ValueRange targets)>;
 
   /// Builds a `hlep.lin` op that delinearizes `inputs` and has `resultTypes`, with the body `body`.
   SmallVector<Value> lin(ValueRange inputs, TypeRange resultTypes, LinBody body) {
@@ -78,7 +77,6 @@ public:
     return op.getResults();
   }
 
-  /// A fresh qubit in |0⟩.
   Value alloc() {
     return lin({}, qubitType, [&](ValueRange /*bits*/) {
       Value zero = arith::ConstantOp::create(builder, loc, builder.getBoolAttr(false));
@@ -86,7 +84,6 @@ public:
     })[0];
   }
 
-  /// Measures `qubit` in the Z basis. Returns the qubit and the outcome.
   std::pair<Value, Value> measure(Value qubit) {
     SmallVector<Value> results = lin(qubit, {qubitType, builder.getI1Type()}, [&](ValueRange bits) {
       return std::pair{SmallVector<Value>{bits[0]}, SmallVector<Value>{bits[0]}};
@@ -94,12 +91,10 @@ public:
     return {results[0], results[1]};
   }
 
-  /// Discards the basis state of `qubit`.
   void sink(Value qubit) {
     lin(qubit, {}, [&](ValueRange /*bits*/) { return std::pair{SmallVector<Value>{}, SmallVector<Value>{}}; });
   }
 
-  /// Splits the register `reg` into its qubits, least-significant bit first.
   SmallVector<Value> split(Value reg) {
     const unsigned width = cast<IntegerType>(cast<hlep::LinType>(reg.getType()).getElementType()).getWidth();
     return lin(reg, SmallVector<Type>(width, qubitType), [&](ValueRange bits) {
@@ -116,7 +111,6 @@ public:
     });
   }
 
-  /// Joins `qubits` into a register of type `regType`, the first qubit being the least-significant bit.
   Value join(ValueRange qubits, Type regType) {
     Type bitsType = cast<hlep::LinType>(regType).getElementType();
     return lin(qubits, regType, [&](ValueRange bits) {
@@ -137,15 +131,12 @@ public:
     })[0];
   }
 
-  /// The body of a gate: given the targets, applies the gate to them and returns their new values.
-  using GateBody = function_ref<SmallVector<Value>(ValueRange targets)>;
-
-  /// Applies `gate` to `targets`, controlled by `controls`. Returns the controls and the targets.
   SmallVector<Value> controlled(ValueRange controls, ValueRange targets, GateBody body) {
     if (controls.empty()) {
       return body(targets);
     }
     // The first control is delinearized; the gate on the other controls and the targets is applied if it is 1.
+    // TODO: avoid recursion, instead build an "if c0 && c1 && ..." structure.
     ValueRange inner = controls.drop_front();
     SmallVector<Value> passed(inner);
     passed.append(targets.begin(), targets.end());
@@ -162,7 +153,6 @@ public:
     });
   }
 
-  /// Applies the gate `op` as `hlep` ops. Returns the controls and the targets.
   SmallVector<Value> applyGate(gate::GateOpInterface op) {
     ValueRange params = op.getParams();
     SmallVector<Value> controls(op.getControls());
@@ -179,6 +169,7 @@ public:
         })
         .Case([&](gate::PairOp pair) {
           // A controlled pair gate is the single-qubit gate on `rhs`, with `lhs` as the last control.
+          // TODO: Consider direct implementation of controlled gates instead.
           if (std::optional<SingleGateKind> kind = getControlledKind(pair.getKind())) {
             controls.push_back(pair.getLhs());
             return controlled(controls, pair.getRhs(), [&](ValueRange targets) {
@@ -196,7 +187,6 @@ public:
 private:
   Value constant(double value) { return arith::ConstantOp::create(builder, loc, builder.getF64FloatAttr(value)); }
 
-  /// Multiplies the quantum state by `exp(i * alpha)`.
   void globalPhase(double alpha) { hlep::AddPhaseOp::create(builder, loc, constant(alpha)); }
 
   Value x(Value qubit) {
@@ -207,7 +197,6 @@ private:
     })[0];
   }
 
-  /// Multiplies the |1⟩ state of `qubit` by `exp(i * alpha())`, where `alpha` builds the angle at the phase.
   Value phase(Value qubit, function_ref<Value()> alpha) {
     return lin(qubit, qubitType, [&](ValueRange bits) {
       auto ifOp = scf::IfOp::create(builder, loc, bits[0], /*withElseRegion=*/false);
@@ -220,7 +209,6 @@ private:
   Value phase(Value qubit, Value alpha) {
     return phase(qubit, [&] { return alpha; });
   }
-  /// A constant angle is defined next to the phase, so that it goes away with the `hlep.lin` op.
   Value phase(Value qubit, double alpha) {
     return phase(qubit, [&] { return constant(alpha); });
   }
@@ -243,7 +231,7 @@ private:
     return result;
   }
 
-  /// Applies `exp(-i * theta / 2 * P)` to `qubit`, where `P` is the Pauli operator `pauli`.
+  /// Applies `exp(-i * theta / 2 * pauli)` to `qubit`.
   Value rotation(Value qubit, Value theta, hlep::PauliKind pauli) {
     const hlep::HamiltonianTermHeader header{.coefficient = 0.5, .size = 1};
     const hlep::PauliFactor factor{.kind = pauli, .qubit = 0};
@@ -251,8 +239,7 @@ private:
     return hlep::ExpOp::create(builder, loc, qubitType, theta, hamiltonian, qubit);
   }
 
-  /// The single-qubit gate on `rhs` that the controlled pair gate `kind` controls by `lhs`. `cp` maps to `rz`, but
-  /// is a phase.
+  /// Non-controlled version of the gate, if any.
   static std::optional<SingleGateKind> getControlledKind(PairGateKind kind) {
     switch (kind) {
     case PairGateKind::CX:
@@ -274,7 +261,6 @@ private:
     llvm_unreachable("unknown PairGateKind");
   }
 
-  /// The uncontrolled single-qubit gate `kind` with `params` on `qubit`.
   Value single(SingleGateKind kind, ValueRange params, Value qubit) {
     constexpr double pi = std::numbers::pi;
     switch (kind) {
@@ -320,7 +306,6 @@ private:
     llvm_unreachable("unknown SingleGateKind");
   }
 
-  /// The uncontrolled extension gate `kind` with `params` on `qubit`.
   Value ext(gate::ExtGateKind kind, ValueRange params, Value qubit) {
     switch (kind) { // NOLINT(readability-trivial-switch): exhaustive over the extension kinds, which may grow
     case gate::ExtGateKind::P:
@@ -329,13 +314,12 @@ private:
     llvm_unreachable("unknown ExtGateKind");
   }
 
-  /// The uncontrolled two-qubit gate `kind` with `params` on `lhs` and `rhs`, other than the controlled kinds.
   SmallVector<Value> pair(PairGateKind kind, ValueRange params, Value lhs, Value rhs) {
     switch (kind) {
     case PairGateKind::SWAP:
-      return swap(lhs, rhs, /*withPhase=*/false);
+      return swap(lhs, rhs, /*iswap=*/false);
     case PairGateKind::iSWAP:
-      return swap(lhs, rhs, /*withPhase=*/true);
+      return swap(lhs, rhs, /*iswap=*/true);
     case PairGateKind::RXX:
       return pauliPairRotation(lhs, rhs, params[0], hlep::PauliKind::X);
     case PairGateKind::RYY:
@@ -352,11 +336,9 @@ private:
     llvm_unreachable("controlled pair gates are single-qubit gates under control");
   }
 
-  /// Exchanges the bits of `lhs` and `rhs`. With `withPhase`, multiplies the states where they differ by `i`, which
-  /// makes it an `iswap`.
-  SmallVector<Value> swap(Value lhs, Value rhs, bool withPhase) {
+  SmallVector<Value> swap(Value lhs, Value rhs, bool iswap) {
     return lin({lhs, rhs}, {qubitType, qubitType}, [&](ValueRange bits) {
-      if (withPhase) {
+      if (iswap) {
         Value differ = arith::XOrIOp::create(builder, loc, bits[0], bits[1]);
         auto ifOp = scf::IfOp::create(builder, loc, differ, /*withElseRegion=*/false);
         const OpBuilder::InsertionGuard guard(builder);
@@ -367,8 +349,7 @@ private:
     });
   }
 
-  /// Applies `exp(-i * theta / 2 * P (x) P)` to `lhs` and `rhs`, where `P` is the Pauli operator `pauli`: `hlep.exp`
-  /// on the register of both, `lhs` being bit 0.
+  /// Applies `exp(-i * theta / 2 * pauli (x) pauli)` to `lhs` and `rhs`.
   SmallVector<Value> pauliPairRotation(Value lhs, Value rhs, Value theta, hlep::PauliKind pauli) {
     Type regType = hlep::LinType::get(builder.getContext(), builder.getIntegerType(2));
     Value reg = join({lhs, rhs}, regType);

@@ -43,8 +43,8 @@ func.func @p_is_ext(%q : !hlep.lin<i1>, %a : f64) -> !hlep.lin<i1> attributes { 
 
 // -----
 
-// Discarding an unmeasured qubit is the linearized discard, which is not
-// physical.
+// Discarding an unmeasured qubit is the linearized discard, which is not allowed.
+// TODO: This may be allowed in the future.
 
 func.func @sink_unmeasured(%q : !hlep.lin<i1>) attributes { hlep.halo } {
     // expected-error @below {{expected the qubit to come from a 'hlepgate.measure'}}
@@ -63,14 +63,13 @@ func.func @join_width(%a : !hlep.lin<i1>, %b : !hlep.lin<i1>) -> !hlep.lin<i3> a
 // -----
 
 func.func @split_non_register(%x : !hlep.lin<!hlep.x<2>>) -> (!hlep.lin<i1>, !hlep.lin<i1>) attributes { hlep.halo } {
+    // TODO: This may be allowed in the future.
     // expected-error @below {{expected a '!hlep.lin<i<n>>' register}}
     %q:2 = hlepgate.split %x : !hlep.lin<!hlep.x<2>>
     return %q#0, %q#1 : !hlep.lin<i1>, !hlep.lin<i1>
 }
 
 // -----
-
-// The ops take part in the halo linearity check.
 
 func.func @gate_result_unused(%q : !hlep.lin<i1>) attributes { hlep.halo } {
     // expected-error @below {{is subject to linearity, but is never used}}
@@ -79,8 +78,6 @@ func.func @gate_result_unused(%q : !hlep.lin<i1>) attributes { hlep.halo } {
 }
 
 // -----
-
-// Like the HLEP ops they denote, the ops live in haloed functions.
 
 func.func @not_haloed() {
     // expected-error @below {{expected to be nested within a 'hlep.halo'-attributed function}}

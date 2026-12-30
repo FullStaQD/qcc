@@ -37,10 +37,6 @@ def HLEPGate_Register : Type<CPred<"::qcc::hlepgate::getRegisterWidth($_self).ha
 // HLEPGate operations
 //===----------------------------------------------------------------------===//
 
-// Every op handles `!hlep.lin<...>` values, so it is linearity-aware: the
-// halo linearity checker of HLEP verifies that each of its qubit operands and
-// results is used exactly once. Like the HLEP ops it denotes, it must be nested
-// within a `hlep.halo`-attributed function.
 class HLEPGateOp<string mnemonic, list<Trait> traits = []>
     : Op<HLEPGateDialect, mnemonic,
          !listconcat(traits, [HLEP_LinearityAwareOpInterface, HLEP_InHaloedFunction])>;
@@ -48,9 +44,6 @@ class HLEPGateOp<string mnemonic, list<Trait> traits = []>
 def AllocOp : HLEPGateOp<"alloc"> {
   let summary = "Allocates a fresh qubit in the |0> state.";
   let description = [{
-      Denotes `hlep.lin () -> (!hlep.lin<i1>)` outputting the
-      constant `false`.
-
       Example:
       ```mlir
       %q = hlepgate.alloc
@@ -74,15 +67,9 @@ class HLEPGateGateOp<string mnemonic, list<Trait> traits = []>
 def SingleOp : HLEPGateGateOp<"single"> {
   let summary = "A (multi-)controlled single-qubit gate of the qcc gate set.";
   let description = [{
-      Applies the gate `kind` of the qcc gate set (see `SingleGateKind`) to `target` if all `controls` are |1⟩. A
+      Applies the gate `kind` of the qcc `SingleGateKind` to `target` if all `controls` are |1⟩. A
       parametrized kind takes its angles as operands. The results are the controls, in order, followed by the
       target.
-
-      Unlike in the dialects of the qcc gate set, the gate is exact, global phase included: it is the unitary of
-      the usual circuit model, e.g. `rz(a) = exp(-i a Z / 2)`, `sx = sqrt(x)` and `u_zxz(z1, x, z2) = rz(z2) rx(x)
-      rz(z1)`. That is what makes controlling it meaningful. The op denotes a `hlep.lin` op per control, each
-      applying the gate on the remaining controls and the target in an `scf.if` on its bit, around the gate itself
-      (see `--hlepgate-to-hlep`).
 
       Example:
       ```mlir
@@ -102,18 +89,13 @@ def SingleOp : HLEPGateGateOp<"single"> {
   let assemblyFormat = [{
       $kind (`(` $params^ `)`)? $target (`ctrl` `(` $controls^ `)`)? attr-dict
   }];
-
-  let hasFolder = 1;
 }
 
 def PairOp : HLEPGateGateOp<"pair"> {
   let summary = "A (multi-)controlled two-qubit gate of the qcc gate set.";
   let description = [{
-      Applies the gate `kind` of the qcc gate set (see `PairGateKind`) to `lhs` and `rhs` if all `controls` are |1⟩.
-      For the controlled kinds (`cx`, `cp`, ...), `lhs` is the control. A parametrized kind takes its angles as
-      operands. The results are the controls, in order, followed by `lhs` and `rhs`.
-
-      Like `hlepgate.single`, the gate is exact, global phase included, e.g. `rzz(a) = exp(-i a Z⊗Z / 2)`.
+      Applies the gate `kind` of the qcc `PairGateKind` to `lhs` and `rhs` if all `controls` are |1⟩.
+      For the controlled kinds (`cx`, `cp`, ...), `lhs` is an additional control.
 
       Example:
       ```mlir
@@ -135,17 +117,14 @@ def PairOp : HLEPGateGateOp<"pair"> {
   let assemblyFormat = [{
       $kind (`(` $params^ `)`)? $lhs `,` $rhs (`ctrl` `(` $controls^ `)`)? attr-dict
   }];
-
-  let hasFolder = 1;
 }
 
 def ExtOp : HLEPGateGateOp<"ext"> {
   let summary = "A (multi-)controlled single-qubit gate beyond the qcc gate set.";
   let description = [{
       Applies the gate `kind` (see `ExtGateKind`) to `target` if all `controls` are |1⟩, like `hlepgate.single`.
-      These are gates that equal a gate of the qcc gate set up to a global phase, which only matters once they are
-      controlled: `p(a) = diag(1, e^{ia})` is `rz(a)` times `e^{ia/2}`, so a controlled `p` is not a controlled
-      `rz`.
+
+      Used for gates that equal a qcc gate up to a global phase, such as `p`.
 
       Example:
       ```mlir
@@ -170,14 +149,6 @@ def MeasureOp : HLEPGateOp<"measure", [MemoryEffects<[MemRead<HLEP_WorldResource
                                                     MemWrite<HLEP_WorldResource>]>]> {
   let summary = "Measures a qubit in the computational basis, keeping it.";
   let description = [{
-      Denotes `hlep.lin (%b : i1 from %q) -> (!hlep.lin<i1>, i1)
-      { hlep.output (%b : i1) carrying (%b : i1) }`: the qubit
-      collapses to the basis state of the outcome.
-
-      The outcome is the value of the hidden world index, which the op reads
-      and advances: it is not `Pure`, so that two measurements are never
-      merged, hoisted out of a loop, or erased.
-
       Example:
       ```mlir
       %q1, %bit = hlepgate.measure %q0
@@ -192,15 +163,10 @@ def MeasureOp : HLEPGateOp<"measure", [MemoryEffects<[MemRead<HLEP_WorldResource
 def SinkOp : HLEPGateOp<"sink"> {
   let summary = "Discards a measured qubit.";
   let description = [{
-      Discards a qubit that has just been measured. Denotes
-      `hlep.lin (%b : i1 from %q) -> () { hlep.output () }`, the
-      linearization of the classical discard. Together with the measurement,
-      this is the same as `hlep.lin (%b : i1 from %q) -> (i1)
-      { hlep.output () carrying (%b : i1) }`, i.e. tracing the qubit out.
-
-      Discarding an unmeasured qubit on its own is not a physical operation.
-      The verifier therefore requires the operand to be the qubit result of a
+      The verifier requires the operand to be the qubit result of a
       `hlepgate.measure`.
+
+      TODO: Consider allowing discarding an unmeasured qubit.
 
       Example:
       ```mlir
@@ -217,9 +183,8 @@ def SinkOp : HLEPGateOp<"sink"> {
 def SplitOp : HLEPGateOp<"split", [Pure, InferTypeOpAdaptor]> {
   let summary = "Splits a qubit register into its qubits.";
   let description = [{
-      Pure rewiring: the results are the qubits of `reg`,
-      least-significant bit first. Denotes the `hlep.lin` op whose
-      output `j` is bit `j` of the input.
+      Rewiring: the results are the qubits of `reg`,
+      least-significant bit first.
 
       Example:
       ```mlir
@@ -236,15 +201,13 @@ def SplitOp : HLEPGateOp<"split", [Pure, InferTypeOpAdaptor]> {
 def JoinOp : HLEPGateOp<"join", [Pure]> {
   let summary = "Joins qubits into a qubit register.";
   let description = [{
-      Pure rewiring, the inverse of `hlepgate.split`: qubit `j` becomes bit
+      Rewiring, the inverse of `hlepgate.split`: qubit `j` becomes bit
       `j` of the register.
 
       Example:
       ```mlir
       %reg = hlepgate.join %q0, %q1, %q2, %q3 : !hlep.lin<i4>
       ```
-
-      The verifier checks that the register has one bit per qubit.
   }];
 
   let arguments = (ins Variadic<HLEPGate_Qubit>:$qubits);

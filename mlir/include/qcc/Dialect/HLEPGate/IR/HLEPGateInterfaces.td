@@ -19,8 +19,7 @@ include "mlir/IR/OpBase.td"
 def HLEPGate_GateOpInterface : OpInterface<"GateOpInterface"> {
   let description = [{
       A (multi-)controlled unitary gate. Its operands are its angles, its controls and its targets, in this order; its
-      results are the controls and the targets, in the same order. The gate acts on the targets if all controls are
-      |1⟩.
+      results are the controls and the targets, in the same order.
   }];
   let cppNamespace = "::qcc::hlepgate";
 

@@ -18,10 +18,8 @@ include "mlir/IR/EnumAttr.td"
 // Extension gate kinds
 //
 // `hlepgate.single` and `hlepgate.pair` use the gate kinds of the qcc standard
-// gate set (`Qcc_SingleGateKind`, `Qcc_PairGateKind`). The dialects of that
-// gate set do not model a global phase, so it has no need for gates that differ
-// from one of its gates by a global phase only. The `hlepgate` gates are exact,
-// global phase included, and they can be controlled, which turns a global
+// gate set (`Qcc_SingleGateKind`, `Qcc_PairGateKind`). The `hlepgate` gates are
+// exact, global phase included, and they can be controlled, which turns a global
 // phase into a relative one: `p(a)` and `rz(a)` differ by `e^{ia/2}`, so their
 // controlled versions differ. The kinds below are such gates, for
 // `hlepgate.ext`.
